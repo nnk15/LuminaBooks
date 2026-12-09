@@ -15,6 +15,8 @@ public class AiChatResponse {
     private String reply;
     private String interactionId;
     private List<AiBookRecommendation> recommendedBooks;
+    private List<AiVoucherRecommendation> recommendedVouchers;
     private List<String> suggestedQuestions;
+    private String contextBookTitle;
     private boolean aiPowered;
 }

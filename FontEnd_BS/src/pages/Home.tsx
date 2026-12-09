@@ -112,15 +112,15 @@ export default function Home() {
   const activeBanner = (banners.find((banner) => isBannerActive(banner)) ??
     banners[0]) as (Banner & { bannerId?: string | number }) | undefined;
 
+  const DEFAULT_HERO_IMAGE =
+    "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1920&q=85";
+
   const getBannerImageUrl = (img?: string, bannerId?: string | number) => {
     if (!img) {
-      return "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=2070&auto=format&fit=crop";
+      return DEFAULT_HERO_IMAGE;
     }
     const resolved = resolveBannerImageUrl(img, bannerId);
-    return (
-      resolved ||
-      "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=2070&auto=format&fit=crop"
-    );
+    return resolved || DEFAULT_HERO_IMAGE;
   };
 
   const heroBanner = activeBanner
@@ -140,33 +140,32 @@ export default function Home() {
       }
     : {
         id: "default",
-        image:
-          "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=2070&auto=format&fit=crop",
+        image: DEFAULT_HERO_IMAGE,
         title: "Khám Phá Thế Giới Qua Từng Trang Sách",
         subtitle:
           "Hàng ngàn tựa sách từ văn học kinh điển đến kiến thức hiện đại. Nuôi dưỡng tâm hồn và mở mang trí tuệ.",
-        ctaText: "Mua Ngay",
+        ctaText: "Khám Phá Ngay",
         ctaLink: "/products",
       };
 
   return (
-    <div className="flex flex-col gap-16 md:gap-24 pb-20 overflow-x-hidden -mt-16 md:-mt-20">
+    <div className="flex flex-col gap-16 md:gap-24 pb-20 overflow-x-hidden">
       {/* Hero Section */}
-      <section className="relative z-0 w-[100vw] ml-[calc(50%-50vw)] overflow-hidden aspect-video">
+      <section className="relative z-0 w-full h-[calc(100vh-4rem)] md:h-[calc(100vh-5rem)] min-h-[520px] overflow-hidden">
         <img
           src={heroBanner.image}
           alt="Banner khuyến mãi"
-          className="absolute inset-0 h-full w-full object-cover -z-20"
+          className="absolute inset-0 h-full w-full object-cover object-center -z-20"
         />
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent -z-10"></div>
-        <div className="absolute inset-x-0 bottom-4 w-full md:bottom-auto md:top-[66%] lg:top-[63%]">
-          <div className="relative z-10 flex w-full justify-start px-[7.5%]">
+        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent -z-10"></div>
+        <div className="absolute inset-x-0 bottom-10 w-full md:bottom-auto md:top-[61%]">
+          <div className="relative z-10 flex w-full justify-start px-[7%]">
             <Link
               to={heroBanner.ctaLink ?? "/products"}
-              className="group/banner-cta inline-flex min-h-11 max-w-full items-center justify-center gap-2.5 rounded-lg border border-[#203420] bg-[#263D26] px-[18px] py-2 text-sm leading-6 font-semibold text-[#FFF8E7] shadow-[0_2px_6px_rgba(38,61,38,0.16)] transition-[background-color,box-shadow] duration-200 hover:bg-[#344F32] hover:shadow-[0_4px_10px_rgba(38,61,38,0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFF8E7] focus-visible:ring-4 focus-visible:ring-[#263D26] motion-reduce:transition-none md:min-h-12 md:px-6 md:text-[15px] lg:min-h-[50px] lg:px-[26px] lg:text-base"
+              className="group/banner-cta inline-flex min-h-11 max-w-full items-center justify-center gap-2.5 rounded-lg border border-[#203420] bg-[#263D26] px-5 py-2.5 text-sm leading-6 font-semibold text-[#FFF8E7] shadow-[0_2px_8px_rgba(38,61,38,0.28)] transition-[background-color,box-shadow] duration-200 hover:bg-[#344F32] hover:shadow-[0_4px_12px_rgba(38,61,38,0.34)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FFF8E7] focus-visible:ring-4 focus-visible:ring-[#263D26] motion-reduce:transition-none md:min-h-12 md:px-6 md:text-[15px]"
             >
               {heroBanner.ctaText ?? "Khám Phá Ngay"}
-              <ArrowRight className="h-5 w-5 shrink-0 transition-transform duration-200 motion-safe:group-hover/banner-cta:translate-x-[3px] motion-reduce:transition-none" />
+              <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-200 motion-safe:group-hover/banner-cta:translate-x-[3px] motion-reduce:transition-none" />
             </Link>
           </div>
         </div>

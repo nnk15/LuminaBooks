@@ -61,4 +61,18 @@ public class ReviewRepository extends JpaStore<Review> {
                 where e.book.bookId = :bookId and e.status = 'APPROVED'
                 """, Long.class), Map.of("bookId", bookId)).getSingleResult();
     }
+
+    public List<Object[]> findRatingStatsByBookIds(java.util.Collection<Long> bookIds) {
+        if (bookIds == null || bookIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                select e.book.bookId, coalesce(avg(e.rating), 0.0), count(e)
+                from Review e
+                where e.status = 'APPROVED' and e.book.bookId in :bookIds
+                group by e.book.bookId
+                """, Object[].class)
+                .setParameter("bookIds", bookIds)
+                .getResultList();
+    }
 }

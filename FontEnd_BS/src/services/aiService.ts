@@ -10,18 +10,34 @@ export interface AiBookRecommendation {
   finalPrice: number;
   coverImage?: string | null;
   stockQuantity?: number | null;
+  sold?: number | null;
+  averageRating?: number | null;
+  reviewCount?: number | null;
+}
+
+export interface AiVoucherRecommendation {
+  code: string;
+  description?: string | null;
+  discountType?: string | null;
+  discountValue?: number | null;
+  minOrderValue?: number | null;
+  maxDiscountAmount?: number | null;
 }
 
 export interface AiChatRequestPayload {
   message: string;
   interactionId?: string | null;
+  currentBookId?: number | null;
+  currentPath?: string | null;
 }
 
 export interface AiChatResponsePayload {
   reply: string;
   interactionId?: string | null;
   recommendedBooks: AiBookRecommendation[];
+  recommendedVouchers?: AiVoucherRecommendation[];
   suggestedQuestions: string[];
+  contextBookTitle?: string | null;
   aiPowered: boolean;
 }
 

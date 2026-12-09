@@ -22,4 +22,7 @@ public class AiBookRecommendation {
     private BigDecimal finalPrice;
     private String coverImage;
     private Integer stockQuantity;
+    private Integer sold;
+    private Double averageRating;
+    private Long reviewCount;
 }

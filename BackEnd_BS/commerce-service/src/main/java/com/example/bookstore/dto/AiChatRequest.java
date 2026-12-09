@@ -13,4 +13,9 @@ public class AiChatRequest {
 
     @Size(max = 128, message = "Mã phiên hội thoại không hợp lệ")
     private String interactionId;
+
+    private Long currentBookId;
+
+    @Size(max = 200, message = "Đường dẫn trang không hợp lệ")
+    private String currentPath;
 }

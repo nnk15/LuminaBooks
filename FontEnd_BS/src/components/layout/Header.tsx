@@ -37,7 +37,7 @@ export default function Header() {
       className={`sticky top-0 z-50 border-b text-primary transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ${
         isScrolled
           ? "bg-background/95 backdrop-blur-lg border-outline-variant shadow-sm"
-          : "bg-transparent backdrop-blur-none border-transparent shadow-none"
+          : "bg-background border-outline-variant/40 shadow-none"
       }`}
     >
       <div className="max-w-[1280px] mx-auto px-4 md:px-10 min-h-16 md:min-h-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-0">
