@@ -12,13 +12,21 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @ApplicationScoped
 public class GeminiApiClient {
 
     private static final Logger LOG = Logger.getLogger(GeminiApiClient.class);
+    private static final List<String> FALLBACK_MODELS = List.of(
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite"
+    );
 
     private final AiProperties aiProperties;
     private final ObjectMapper objectMapper;
@@ -50,29 +58,90 @@ public class GeminiApiClient {
                 .filter(key -> !key.isEmpty())
                 .orElseThrow(() -> new IllegalStateException("GEMINI_API_KEY is not configured"));
 
-        try {
-            return sendInteractionRequest(apiKey, systemInstruction, userInput, previousInteractionId);
-        } catch (GeminiRequestException ex) {
-            if (previousInteractionId != null && !previousInteractionId.isBlank()
-                    && (ex.statusCode == 400 || ex.statusCode == 404)) {
-                LOG.warnf("Retrying Gemini interaction without expired previous_interaction_id=%s", previousInteractionId);
-                return sendInteractionRequest(apiKey, systemInstruction, userInput, null);
+        List<String> candidateModels = buildModelFallbackChain(aiProperties.model());
+        GeminiRequestException lastException = null;
+
+        for (int i = 0; i < candidateModels.size(); i++) {
+            String model = candidateModels.get(i);
+            String interactionToUse = (i == 0) ? previousInteractionId : null;
+            int maxAttempts = (i == 0) ? 2 : 1;
+
+            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    return sendInteractionRequest(apiKey, model, systemInstruction, userInput, interactionToUse);
+                } catch (GeminiRequestException ex) {
+                    lastException = ex;
+                    if (interactionToUse != null && !interactionToUse.isBlank()
+                            && (ex.statusCode == 400 || ex.statusCode == 404)) {
+                        LOG.warnf("Retrying model=%s without expired previous_interaction_id=%s", model, interactionToUse);
+                        interactionToUse = null;
+                        try {
+                            return sendInteractionRequest(apiKey, model, systemInstruction, userInput, null);
+                        } catch (GeminiRequestException retryEx) {
+                            lastException = retryEx;
+                            if (!isTransientFailure(retryEx.statusCode)) {
+                                break;
+                            }
+                        }
+                    }
+
+                    if (isTransientFailure(ex.statusCode)) {
+                        if (attempt < maxAttempts) {
+                            LOG.warnf("Transient HTTP %d from model=%s; retrying shortly (attempt %d/%d)",
+                                    ex.statusCode, model, attempt + 1, maxAttempts);
+                            sleepQuietly(450L);
+                            continue;
+                        }
+                        if (i + 1 < candidateModels.size()) {
+                            LOG.warnf("Model=%s unavailable (HTTP %d); falling back to %s",
+                                    model, ex.statusCode, candidateModels.get(i + 1));
+                        }
+                        break;
+                    }
+                    throw ex;
+                }
             }
-            throw ex;
+        }
+
+        throw lastException != null
+                ? lastException
+                : new GeminiRequestException(503, "All Gemini models failed");
+    }
+
+    private List<String> buildModelFallbackChain(String configuredModel) {
+        Set<String> models = new LinkedHashSet<>();
+        if (configuredModel != null && !configuredModel.isBlank()) {
+            models.add(configuredModel.trim());
+        }
+        models.addAll(FALLBACK_MODELS);
+        return new ArrayList<>(models);
+    }
+
+    private boolean isTransientFailure(int statusCode) {
+        return statusCode == 429 || statusCode == 500 || statusCode == 502
+                || statusCode == 503 || statusCode == 504;
+    }
+
+    private void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         }
     }
 
     private GeminiInteractionResult sendInteractionRequest(String apiKey,
+                                                           String model,
                                                            String systemInstruction,
                                                            String userInput,
                                                            String previousInteractionId) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", aiProperties.model());
+        body.put("model", model);
         body.put("system_instruction", systemInstruction);
         body.put("input", userInput);
         body.put("store", true);
         body.put("generation_config", Map.of(
-                "temperature", 0.7,
+                "temperature", 0.8,
                 "max_output_tokens", 1500
         ));
         if (previousInteractionId != null && !previousInteractionId.isBlank()) {

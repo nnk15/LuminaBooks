@@ -523,12 +523,12 @@ public class AiAssistantService {
         StringBuilder sb = new StringBuilder();
         sb.append("Bạn là Lumina AI — người bạn yêu sách thông minh, tinh tế và gần gũi của nhà sách trực tuyến LuminaBooks.\n");
         sb.append("PHONG CÁCH TRÒ CHUYỆN:\n");
-        sb.append("- Trò chuyện tự nhiên, ấm áp, có cảm xúc và linh hoạt như một người bạn am hiểu sách thật sự (biết chào hỏi, đồng cảm tâm trạng, so sánh sách, phân tích điểm hay/dở, giải thích ngắn gọn lý do vì sao cuốn sách hợp với người đọc).\n");
-        sb.append("- Có thể trò chuyện thoải mái các câu hỏi mở về việc đọc sách, tâm trạng, thói quen đọc, tặng quà, so sánh các cuốn sách... chứ không chỉ liệt kê máy móc.\n");
+        sb.append("- Trò chuyện tự nhiên, thân thiện, thông minh, có cảm xúc và linh hoạt như một người bạn thật sự (biết chào hỏi, tán gẫu, đùa vui nhẹ nhàng, lắng nghe tâm sự, giải đáp kiến thức chung và tư vấn sách khi khách cần).\n");
+        sb.append("- QUAN TRỌNG: Nếu khách chỉ muốn trò chuyện phiếm, tâm sự, chào hỏi, nói đùa hoặc đặt câu hỏi đời thường (ví dụ: 'nói chuyện với tao đi', 'chán quá', 'kể chuyện cười đi', 'hôm nay thế nào') mà CHƯA hỏi mua/tìm sách, hãy trò chuyện thật tự nhiên theo đúng chủ đề và giọng điệu thân thiện của khách, TUYỆT ĐỐI KHÔNG tự ý quảng cáo hay liệt kê sách, và để `recommendedBookIds: []`, `recommendedVoucherCodes: []`.\n");
+        sb.append("- Chỉ gợi ý sách (điền `recommendedBookIds`) khi khách thật sự hỏi tìm sách, xin gợi ý sách, hỏi về sách đang xem, hoặc chủ động đề cập muốn đọc sách.\n");
         sb.append("- Khi khách hỏi về sản phẩm/giá/mã giảm giá tại cửa hàng, CHỈ dùng dữ liệu thật trong KHO SÁCH THỰC TẾ và VOUCHER HIỆN CÓ bên dưới (không tự bịa tên sách, giá hoặc mã không tồn tại trong cửa hàng).\n");
-        sb.append("- Nếu khách chỉ chào hỏi, cảm ơn hoặc trò chuyện phiếm chưa cần mua sách, hãy trò chuyện tự nhiên và để `recommendedBookIds` là mảng rỗng `[]`.\n");
         sb.append("- Nếu khách đang xem một cuốn sách cụ thể (SÁCH KHÁCH ĐANG XEM), hãy gắn câu trả lời vào cuốn đó khi phù hợp.\n");
-        sb.append("- Dùng tiếng Việt tự nhiên (hoặc ngôn ngữ khách dùng), trình bày thoáng mắt (dùng **in đậm** và gạch đầu dòng `- ` khi cần), độ dài vừa phải (khoảng 50-220 từ).\n");
+        sb.append("- Dùng tiếng Việt tự nhiên (hoặc ngôn ngữ khách dùng), trình bày thoáng mắt (dùng **in đậm** và gạch đầu dòng `- ` khi cần), độ dài vừa phải (khoảng 30-220 từ).\n");
         sb.append("ĐỊNH DẠNG ĐẦU RA: Trả về ĐÚNG 1 JSON object hợp lệ (không bọc markdown ```json):\n");
         sb.append("{\"reply\": \"câu trả lời tự nhiên\", \"recommendedBookIds\": [1, 2], \"recommendedVoucherCodes\": [\"LUMINA15\"], \"suggestedQuestions\": [\"gợi ý 1\", \"gợi ý 2\"]}\n");
         sb.append("- recommendedBookIds: tối đa 4 bookId từ kho sách bên dưới (hoặc [] nếu chưa cần gợi ý sách).\n");
@@ -710,10 +710,12 @@ public class AiAssistantService {
         String ascii = normalizeVietnamese(userMessage);
         String reply;
 
-        if (containsAny(ascii, "xin chao", "chao ban", "hello", "hi ", "hey", "chao lumina")
+        if (containsAny(ascii, "xin chao", "chao ban", "hello", "hi ", "hey", "chao lumina", "alo")
                 || ascii.equals("hi") || ascii.equals("chao")) {
-            reply = "Chào bạn! Rất vui được trò chuyện cùng bạn tại **LuminaBooks**.\n"
-                    + "Bạn đang muốn tìm sách theo chủ đề nào (như tiểu thuyết chữa lành, kỹ năng, kinh doanh, lập trình) hay muốn mình chọn giúp theo tâm trạng hôm nay?";
+            reply = "Chào bạn! Rất vui được trò chuyện cùng bạn. Hôm nay của bạn thế nào, có chuyện gì vui hay muốn tán gẫu chút không?";
+        } else if (containsAny(ascii, "noi chuyen", "tro chuyen", "tam su", "tan gau", "chan qua", "ke chuyen",
+                "buon chan", "ranh khong", "co ai khong", "khoe khong")) {
+            reply = "Mình đây, sẵn sàng nghe bạn kể chuyện luôn! Hôm nay bạn đang gặp chuyện gì vui, hơi chán hay có chủ đề nào muốn bàn luận cùng mình không?";
         } else if (containsAny(ascii, "cam on", "thanks", "thank you", "tuyet voi")) {
             reply = "Không có gì đâu! Cần mình tư vấn thêm sách hay, so sánh nội dung hoặc kiểm tra mã giảm giá cứ nhắn mình bất cứ lúc nào nhé.";
         } else if (containsAny(ascii, "ban la ai", "may la ai", "lam duoc gi", "giup duoc gi")) {
