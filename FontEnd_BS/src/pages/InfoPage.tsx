@@ -52,7 +52,7 @@ const INFO_CONTENT: Record<
       {
         heading: "2. Thời gian giao hàng dự kiến",
         body: [
-          "Nội thành TP.HCM & Hà Nội: 1 – 2 ngày làm việc.",
+          "Nội thành Hà Nội & TP.HCM: 1 – 2 ngày làm việc.",
           "Các tỉnh thành khác: 3 – 5 ngày làm việc tùy khu vực.",
         ],
       },

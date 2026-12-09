@@ -39,7 +39,7 @@ export default function Footer() {
             <ul className="space-y-4">
               <li className="flex items-start gap-3 text-on-surface-variant text-sm">
                 <MapPin className="w-5 h-5 shrink-0 text-primary" />
-                <span>123 Đường Sách, Quận 1, TP.HCM</span>
+                <span>Phố Sách 19/12, Quận Hoàn Kiếm, Hà Nội</span>
               </li>
               <li className="flex items-center gap-3 text-on-surface-variant text-sm">
                 <Phone className="w-5 h-5 shrink-0 text-primary" />
