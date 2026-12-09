@@ -41,7 +41,7 @@ export default function Header() {
           : "bg-background border-outline-variant/40 shadow-none"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-10 min-h-20 md:min-h-24 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-0">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-10 min-h-16 md:min-h-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-1.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-0">
         <div className="flex shrink-0 items-center gap-3 lg:gap-4">
           <button
             type="button"
@@ -51,9 +51,9 @@ export default function Header() {
             className="md:hidden p-2 -ml-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-full transition-colors"
           >
             {mobileMenuOpen ? (
-              <X className="w-7 h-7" />
+              <X className="w-6 h-6" />
             ) : (
-              <Menu className="w-7 h-7" />
+              <Menu className="w-6 h-6" />
             )}
           </button>
           <Link
@@ -64,7 +64,7 @@ export default function Header() {
           </Link>
         </div>
 
-        <nav className="customer-nav order-3 hidden w-full md:flex flex-wrap items-center justify-center gap-x-7 lg:gap-x-9 gap-y-1 text-base lg:text-[18px] font-medium lg:order-none lg:w-auto lg:justify-self-center">
+        <nav className="customer-nav order-3 hidden w-full md:flex flex-wrap items-center justify-center gap-x-7 lg:gap-x-9 gap-y-1 text-base lg:text-[19px] font-medium lg:order-none lg:w-auto lg:justify-self-center">
           <NavLink
             to="/"
             className="text-on-surface hover:text-primary transition-colors py-2 relative group"
@@ -98,7 +98,7 @@ export default function Header() {
           </NavLink>
         </nav>
 
-        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 lg:ml-0 lg:gap-2.5 lg:justify-self-end">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 lg:ml-0 lg:gap-2 lg:justify-self-end">
           <button
             type="button"
             onClick={() => {
@@ -109,9 +109,9 @@ export default function Header() {
                 navigate("/login");
               }
             }}
-            className="p-2.5 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all"
+            className="p-2 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all"
           >
-            <Heart className="w-6 h-6 md:w-7 md:h-7" />
+            <Heart className="w-5 h-5 md:w-6 md:h-6" />
           </button>
           <button
             type="button"
@@ -123,25 +123,25 @@ export default function Header() {
                 navigate("/login");
               }
             }}
-            className="p-2.5 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all relative"
+            className="p-2 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all relative"
           >
-            <ShoppingCart className="w-6 h-6 md:w-7 md:h-7" />
-            <span className="absolute top-0.5 right-0.5 bg-error text-on-error text-xs font-bold min-w-[20px] h-[20px] px-1 rounded-full flex items-center justify-center translate-x-1/4 -translate-y-1/4 border-2 border-surface leading-none">
+            <ShoppingCart className="w-5 h-5 md:w-6 md:h-6" />
+            <span className="absolute top-0 right-0 bg-error text-on-error text-[11px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center translate-x-1/4 -translate-y-1/4 border-2 border-surface leading-none">
               {cartCount}
             </span>
           </button>
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface px-1.5 py-1">
+            <div className="flex items-center gap-1 rounded-lg border border-outline-variant bg-surface px-1 py-1">
               <Link
                 to="/profile"
                 aria-label="Tài khoản của tôi"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-variant/50 hover:text-primary"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-variant/50 hover:text-primary"
               >
-                <UserCircle2 className="w-6 h-6" />
+                <UserCircle2 className="w-5 h-5" />
               </Link>
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-1.5 rounded-full border border-outline px-3 py-1.5 text-[15px] text-on-surface-variant hover:text-primary hover:border-primary transition"
+                className="flex items-center gap-1 rounded-full border border-outline px-2.5 py-1 text-[15px] text-on-surface-variant hover:text-primary hover:border-primary transition"
               >
                 <LogOut className="w-4 h-4" />
                 Đăng xuất
@@ -150,9 +150,9 @@ export default function Header() {
           ) : (
             <Link
               to="/login"
-              className="p-2.5 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all"
+              className="p-2 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all"
             >
-              <User className="w-6 h-6 md:w-7 md:h-7" />
+              <User className="w-5 h-5 md:w-6 md:h-6" />
             </Link>
           )}
         </div>

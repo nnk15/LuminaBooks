@@ -151,7 +151,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-16 md:gap-24 pb-20 overflow-x-hidden">
       {/* Hero Section */}
-      <section className="relative z-0 w-full h-[calc(100vh-5rem)] md:h-[calc(100vh-6rem)] min-h-[520px] overflow-hidden">
+      <section className="relative z-0 w-full h-[calc(100vh-4rem)] md:h-[calc(100vh-5rem)] min-h-[520px] overflow-hidden">
         <img
           src={heroBanner.image}
           alt="Banner khuyến mãi"
