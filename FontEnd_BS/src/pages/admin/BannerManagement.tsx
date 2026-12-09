@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Search, Image as ImageIcon } from "lucide-react";
 import { toast } from "react-toastify";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import {
   createBanner,
   deleteBanner,
@@ -117,16 +118,29 @@ export function BannerManagement() {
     setShowModal(true);
   };
 
-  const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa banner này?")) return;
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | number | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = (id: string | number) => {
+    setPendingDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (pendingDeleteId == null) return;
+    setDeleting(true);
     try {
-      await deleteBanner(id);
+      await deleteBanner(pendingDeleteId);
       toast.success("Xóa banner thành công", { hideProgressBar: true });
+      setPendingDeleteId(null);
       await fetchBanners(page, search);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Không thể xóa banner", {
         hideProgressBar: true,
       });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -536,6 +550,14 @@ export function BannerManagement() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={pendingDeleteId != null}
+        title="Xác nhận xóa banner"
+        message="Bạn có chắc chắn muốn xóa banner này khỏi hệ thống?"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   );
 }

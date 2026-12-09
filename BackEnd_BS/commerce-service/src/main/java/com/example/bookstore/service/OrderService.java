@@ -32,6 +32,7 @@ import org.jboss.logging.Logger;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -107,21 +108,64 @@ public class OrderService {
         this.voucherService = voucherService;
     }
 
+    private record ResolvedOrderLine(Book book, int quantity) {
+    }
+
     @Transactional
     public OrderResponse createOrder(Long userId, CreateOrderRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Address address = addressRepository.findByAddressIdAndUserUserId(request.getAddressId(), userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Address not found"));
-        Cart cart = cartRepository.findFirstByUserUserIdOrderByCreatedAtDesc(userId)
-                .orElseThrow(() -> new BadRequestException("Cart is empty"));
 
-        List<CartItem> cartItems = List.copyOf(cart.getItems());
-        if (cartItems.isEmpty()) {
-            throw new BadRequestException("Cart is empty");
+        boolean hasExplicitItems = request.getItems() != null && !request.getItems().isEmpty();
+        Cart cart = null;
+        List<ResolvedOrderLine> resolvedLines;
+
+        if (hasExplicitItems) {
+            Map<Long, Integer> requestedQuantities = new TreeMap<>();
+            for (CreateOrderRequest.OrderItemRequest item : request.getItems()) {
+                if (item == null || item.getBookId() == null) {
+                    throw new BadRequestException("Invalid book in order request");
+                }
+                Integer qty = item.getQuantity();
+                if (qty == null || qty <= 0) {
+                    throw new BadRequestException("Invalid quantity for bookId: " + item.getBookId());
+                }
+                requestedQuantities.merge(item.getBookId(), qty, Integer::sum);
+            }
+
+            resolvedLines = new ArrayList<>();
+            for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
+                Book book = bookRepository.findByBookId(entry.getKey())
+                        .orElseThrow(() -> new ResourceNotFoundException("Book not found: " + entry.getKey()));
+                resolvedLines.add(new ResolvedOrderLine(book, entry.getValue()));
+            }
+            cart = cartRepository.findFirstByUserUserIdOrderByCreatedAtDesc(userId).orElse(null);
+        } else {
+            cart = cartRepository.findFirstByUserUserIdOrderByCreatedAtDesc(userId)
+                    .orElseThrow(() -> new BadRequestException("Cart is empty"));
+
+            List<CartItem> cartItems = List.copyOf(cart.getItems());
+            if (cartItems.isEmpty()) {
+                throw new BadRequestException("Cart is empty");
+            }
+
+            resolvedLines = new ArrayList<>();
+            for (CartItem cartItem : cartItems) {
+                Book book = cartItem.getBook();
+                if (book == null || book.getBookId() == null) {
+                    throw new BadRequestException("Invalid book in cart");
+                }
+                Integer qty = cartItem.getQuantity();
+                if (qty == null || qty <= 0) {
+                    throw new BadRequestException("Invalid quantity for book: " + book.getTitle());
+                }
+                resolvedLines.add(new ResolvedOrderLine(book, qty));
+            }
         }
 
-        BigDecimal itemsTotal = calculateCartItemsTotal(cartItems);
+        BigDecimal itemsTotal = calculateOrderLinesTotal(resolvedLines);
         Voucher voucher = resolveVoucher(request.getVoucherCode(), itemsTotal);
         BigDecimal discountAmount = calculateDiscount(voucher, itemsTotal);
         BigDecimal shippingFee = calculateShippingFee(itemsTotal);
@@ -146,16 +190,9 @@ public class OrderService {
 
         Map<Long, Integer> quantitiesByBookId = new TreeMap<>();
         Map<Long, String> titlesByBookId = new HashMap<>();
-        for (CartItem cartItem : cartItems) {
-            Book book = cartItem.getBook();
-            if (book == null || book.getBookId() == null) {
-                throw new BadRequestException("Invalid book in cart");
-            }
-            Integer qty = cartItem.getQuantity();
-            if (qty == null || qty <= 0) {
-                throw new BadRequestException("Invalid quantity for book: " + book.getTitle());
-            }
-            quantitiesByBookId.merge(book.getBookId(), qty, Integer::sum);
+        for (ResolvedOrderLine line : resolvedLines) {
+            Book book = line.book();
+            quantitiesByBookId.merge(book.getBookId(), line.quantity(), Integer::sum);
             titlesByBookId.putIfAbsent(book.getBookId(), book.getTitle());
         }
 
@@ -166,15 +203,15 @@ public class OrderService {
             }
         }
 
-        for (CartItem cartItem : cartItems) {
-            Book book = cartItem.getBook();
+        for (ResolvedOrderLine line : resolvedLines) {
+            Book book = line.book();
             BigDecimal actualPrice = calculateActualPrice(book);
             OrderDetail orderDetail = OrderDetail.builder()
                     .order(order)
                     .book(book)
-                    .quantity(cartItem.getQuantity())
+                    .quantity(line.quantity())
                     .unitPrice(actualPrice)
-                    .subtotal(actualPrice.multiply(BigDecimal.valueOf(cartItem.getQuantity())))
+                    .subtotal(actualPrice.multiply(BigDecimal.valueOf(line.quantity())))
                     .build();
             order.getOrderDetails().add(orderDetail);
         }
@@ -183,7 +220,15 @@ public class OrderService {
             voucherService.claimVoucherUsage(voucher.getVoucherId());
         }
 
-        cart.getItems().clear();
+        if (cart != null) {
+            if (hasExplicitItems) {
+                Set<Long> orderedBookIds = quantitiesByBookId.keySet();
+                cart.getItems().removeIf(item ->
+                        item.getBook() != null && orderedBookIds.contains(item.getBook().getBookId()));
+            } else {
+                cart.getItems().clear();
+            }
+        }
 
         Order savedOrder = orderRepository.save(order);
         LOG.infof("Created orderId=%d userId=%d paymentMethod=%s totalAmount=%s",
@@ -325,9 +370,9 @@ public class OrderService {
         }
     }
 
-    private BigDecimal calculateCartItemsTotal(List<CartItem> cartItems) {
-        return cartItems.stream()
-                .map(item -> calculateActualPrice(item.getBook()).multiply(BigDecimal.valueOf(item.getQuantity())))
+    private BigDecimal calculateOrderLinesTotal(List<ResolvedOrderLine> lines) {
+        return lines.stream()
+                .map(line -> calculateActualPrice(line.book()).multiply(BigDecimal.valueOf(line.quantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 

@@ -256,4 +256,92 @@ class OrderServiceTest {
         // Disallow transitioning out of terminal CANCELLED state
         assertThrows(BadRequestException.class, () -> orderService.updateOrderStatus(60L, confirmReq));
     }
+
+    @Test
+    void createOrderWithExplicitItemsSupportsBuyNowWithEmptyCart() {
+        User user = User.builder().userId(1L).username("alice").build();
+        Address address = Address.builder().addressId(2L).user(user).build();
+        Book book = Book.builder()
+                .bookId(9L)
+                .title("Nghệ Thuật Yêu")
+                .price(new BigDecimal("100000.00"))
+                .discountPercent(10)
+                .stockQuantity(10)
+                .build();
+
+        CreateOrderRequest.OrderItemRequest itemReq = new CreateOrderRequest.OrderItemRequest();
+        itemReq.setBookId(9L);
+        itemReq.setQuantity(2);
+
+        CreateOrderRequest request = new CreateOrderRequest();
+        request.setAddressId(2L);
+        request.setPaymentMethod("COD");
+        request.setItems(List.of(itemReq));
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(addressRepository.findByAddressIdAndUserUserId(2L, 1L)).thenReturn(Optional.of(address));
+        when(bookRepository.findByBookId(9L)).thenReturn(Optional.of(book));
+        when(cartRepository.findFirstByUserUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.empty());
+        when(bookRepository.deductStock(9L, 2)).thenReturn(1);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            o.setOrderId(101L);
+            return o;
+        });
+
+        OrderResponse response = orderService.createOrder(1L, request);
+
+        assertEquals(101L, response.getOrderId());
+        assertEquals(1, response.getOrderDetails().size());
+        assertEquals(new BigDecimal("180000.00"), response.getItemsTotal());
+        assertEquals(new BigDecimal("30000.00"), response.getShippingFee());
+        assertEquals(new BigDecimal("210000.00"), response.getTotalAmount());
+        verify(bookRepository).deductStock(9L, 2);
+    }
+
+    @Test
+    void createOrderWithExplicitItemsOnlyRemovesSelectedItemsFromCart() {
+        User user = User.builder().userId(1L).username("alice").build();
+        Address address = Address.builder().addressId(2L).user(user).build();
+        Book selectedBook = Book.builder().bookId(5L).title("Clean Code").price(new BigDecimal("200000.00")).stockQuantity(5).build();
+        Book remainingBook = Book.builder().bookId(6L).title("Dune").price(new BigDecimal("150000.00")).stockQuantity(5).build();
+
+        CartItem selectedCartItem = CartItem.builder().book(selectedBook).quantity(1).build();
+        CartItem remainingCartItem = CartItem.builder().book(remainingBook).quantity(2).build();
+        Cart cart = Cart.builder()
+                .cartId(1L)
+                .user(user)
+                .items(new ArrayList<>(List.of(selectedCartItem, remainingCartItem)))
+                .build();
+
+        CreateOrderRequest.OrderItemRequest itemReq = new CreateOrderRequest.OrderItemRequest();
+        itemReq.setBookId(5L);
+        itemReq.setQuantity(1);
+
+        CreateOrderRequest request = new CreateOrderRequest();
+        request.setAddressId(2L);
+        request.setPaymentMethod("COD");
+        request.setItems(List.of(itemReq));
+
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(addressRepository.findByAddressIdAndUserUserId(2L, 1L)).thenReturn(Optional.of(address));
+        when(bookRepository.findByBookId(5L)).thenReturn(Optional.of(selectedBook));
+        when(cartRepository.findFirstByUserUserIdOrderByCreatedAtDesc(1L)).thenReturn(Optional.of(cart));
+        when(bookRepository.deductStock(5L, 1)).thenReturn(1);
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            o.setOrderId(102L);
+            return o;
+        });
+
+        OrderResponse response = orderService.createOrder(1L, request);
+
+        assertEquals(102L, response.getOrderId());
+        assertEquals(1, response.getOrderDetails().size());
+        assertEquals(5L, response.getOrderDetails().get(0).getBookId());
+        assertEquals(1, cart.getItems().size());
+        assertEquals(6L, cart.getItems().get(0).getBook().getBookId());
+        verify(bookRepository).deductStock(5L, 1);
+        verify(bookRepository, never()).deductStock(6L, 2);
+    }
 }

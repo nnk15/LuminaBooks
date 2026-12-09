@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Plus, Edit2, Trash2, Tag, Layers, X } from "lucide-react";
 import { toast } from "react-toastify";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import {
   createAttributePayload,
   createItem,
@@ -206,19 +207,29 @@ export function AttributeManagement() {
     }
   };
 
-  const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa mục này?")) {
-      return;
-    }
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | number | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
 
+  const handleDelete = (id: string | number) => {
+    setPendingDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (pendingDeleteId == null) return;
+    setDeleting(true);
     try {
-      await deleteItem(activeTab, id);
-      toast.success(`${activeConfig?.title} deleted successfully`);
+      await deleteItem(activeTab, pendingDeleteId);
+      toast.success("Xóa mục thành công.");
+      setPendingDeleteId(null);
       await fetchItems(page);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Delete failed";
+      const message = err instanceof Error ? err.message : "Xóa mục thất bại.";
       setError(message);
       toast.error(message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -649,6 +660,14 @@ export function AttributeManagement() {
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={pendingDeleteId != null}
+        title="Xác nhận xóa thuộc tính"
+        message="Bạn có chắc chắn muốn xóa mục này? Thao tác này không thể hoàn tác."
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   );
 }

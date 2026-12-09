@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import {
   createVoucher,
   deleteVoucher,
@@ -202,17 +203,27 @@ export function VoucherManagement() {
     }
   };
 
-  const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa mã giảm giá này?")) {
-      return;
-    }
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | number | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
 
+  const handleDelete = (id: string | number) => {
+    setPendingDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (pendingDeleteId == null) return;
+    setDeleting(true);
     try {
-      await deleteVoucher(id);
-      toast.success("Voucher deleted successfully");
+      await deleteVoucher(pendingDeleteId);
+      toast.success("Xóa mã giảm giá thành công.");
+      setPendingDeleteId(null);
       await fetchVouchers(page, search);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Delete failed");
+      toast.error(err instanceof Error ? err.message : "Xóa mã giảm giá thất bại.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -663,6 +674,14 @@ export function VoucherManagement() {
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={pendingDeleteId != null}
+        title="Xác nhận xóa mã giảm giá"
+        message="Bạn có chắc chắn muốn xóa mã giảm giá này?"
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   );
 }

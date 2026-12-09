@@ -34,15 +34,15 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   };
 
   const navItems = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { id: "books", label: "Book Management", icon: Book },
-    { id: "orders", label: "Order Management", icon: ShoppingCart },
-    { id: "customers", label: "Customer Management", icon: Users },
-    { id: "attributes", label: "Attribute Management", icon: Settings2 },
-    { id: "vouchers", label: "Vouchers", icon: Ticket },
-    { id: "banners", label: "Banner Management", icon: Image },
-    { id: "reviews", label: "Reviews", icon: MessageSquareQuote },
-    { id: "contact", label: "Contact Inquiries", icon: Mail },
+    { id: "dashboard", label: "Tổng quan", icon: LayoutDashboard },
+    { id: "books", label: "Quản lý sách", icon: Book },
+    { id: "orders", label: "Quản lý đơn hàng", icon: ShoppingCart },
+    { id: "customers", label: "Khách hàng", icon: Users },
+    { id: "attributes", label: "Thuộc tính sách", icon: Settings2 },
+    { id: "vouchers", label: "Mã giảm giá", icon: Ticket },
+    { id: "banners", label: "Quản lý banner", icon: Image },
+    { id: "reviews", label: "Đánh giá", icon: MessageSquareQuote },
+    { id: "contact", label: "Liên hệ khách hàng", icon: Mail },
   ];
 
   return (
@@ -66,7 +66,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             </div>
             <div>
               <h2 className="text-xl font-bold text-white tracking-tight">
-                Admin Bookstore
+                Quản trị Lumina
               </h2>
             </div>
           </div>
@@ -120,9 +120,9 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             </div>
             <div className="flex flex-col text-left flex-1">
               <span className="text-sm font-semibold text-white">
-                Người Quản Trị
+                Quản trị viên
               </span>
-              <span className="text-xs text-[#cbdbf5]">Superadmin</span>
+              <span className="text-xs text-[#cbdbf5]">Toàn quyền hệ thống</span>
             </div>
           </div>
 

@@ -96,6 +96,9 @@ export default function Products() {
   const [authors, setAuthors] = useState<Author[]>([]);
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [filtersLoaded, setFiltersLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [sortOption, setSortOption] = useState(() =>
     mapBackendSortToOption(searchParams.get("sort")),
@@ -103,6 +106,9 @@ export default function Products() {
   const [sortOpen, setSortOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") ?? "",
+  );
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    (searchParams.get("search") ?? "").trim(),
   );
 
   const selectedCategories = useMemo(
@@ -228,6 +234,8 @@ export default function Products() {
         setPublishers(normalizedPublishers);
       } catch (error) {
         console.error("Failed to load filter data", error);
+      } finally {
+        setFiltersLoaded(true);
       }
     };
 
@@ -245,206 +253,149 @@ export default function Products() {
     }
   }, [searchParams]);
 
-  const filteredBooks = useMemo(() => {
-    const keyword = searchTerm.trim().toLowerCase();
-    const categoryNamesFromIds = selectedCategoryIds
-      .map((id) =>
+  useEffect(() => {
+    const trimmed = searchTerm.trim();
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(trimmed),
+      trimmed ? 300 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  const effectiveCategoryIds = useMemo(() => {
+    const fromNames = selectedCategories
+      .map((name) =>
         categories.find(
-          (category) => String(category.id ?? category.categoryId) === id,
-        )?.name,
+          (cat) => cat.name.toLowerCase() === name.trim().toLowerCase(),
+        ),
       )
-      .filter((name): name is string => Boolean(name))
-      .map((name) => name.toLowerCase());
-    const authorNamesFromIds = selectedAuthorIds
-      .map((id) =>
+      .filter((cat): cat is Category => Boolean(cat))
+      .map((cat) => String(cat.id ?? cat.categoryId));
+    return Array.from(new Set([...selectedCategoryIds, ...fromNames]));
+  }, [categories, selectedCategories, selectedCategoryIds]);
+
+  const effectiveAuthorIds = useMemo(() => {
+    const fromNames = selectedAuthors
+      .map((name) =>
         authors.find(
-          (author) => String(author.id ?? author.authorId) === id,
-        )?.name,
+          (author) => author.name.toLowerCase() === name.trim().toLowerCase(),
+        ),
       )
-      .filter((name): name is string => Boolean(name))
-      .map((name) => name.toLowerCase());
-    const publisherNamesFromIds = selectedPublisherIds
-      .map((id) =>
+      .filter((author): author is Author => Boolean(author))
+      .map((author) => String(author.id ?? author.authorId));
+    return Array.from(new Set([...selectedAuthorIds, ...fromNames]));
+  }, [authors, selectedAuthors, selectedAuthorIds]);
+
+  const effectivePublisherIds = useMemo(() => {
+    const fromNames = selectedPublishers
+      .map((name) =>
         publishers.find(
-          (publisher) => String(publisher.id ?? publisher.publisherId) === id,
-        )?.name,
+          (pub) => pub.name.toLowerCase() === name.trim().toLowerCase(),
+        ),
       )
-      .filter((name): name is string => Boolean(name))
-      .map((name) => name.toLowerCase());
-    const categoryNamesToMatch = [
-      ...selectedCategories.map((name) => name.toLowerCase()),
-      ...categoryNamesFromIds,
-    ];
+      .filter((pub): pub is Publisher => Boolean(pub))
+      .map((pub) => String(pub.id ?? pub.publisherId));
+    return Array.from(new Set([...selectedPublisherIds, ...fromNames]));
+  }, [publishers, selectedPublishers, selectedPublisherIds]);
 
-    return books.filter((book) => {
-      const extendedBook = book as Book & {
-        authorId?: string | number;
-        authorIds?: Array<string | number>;
-        publisherId?: string | number;
-      };
-      const bookCategoryIds = [
-        book.categoryId,
-        ...(book.categories?.flatMap((category) => [
-          category.id,
-          (category as { categoryId?: string | number }).categoryId,
-        ]) ?? []),
-      ]
-        .filter((id) => id !== undefined && id !== null)
-        .map(String);
-      const bookCategoryNames = [
-        book.category,
-        ...(book.categories?.map((category) => category.name) ?? []),
-      ]
-        .filter((name): name is string => Boolean(name))
-        .map((name) => name.toLowerCase());
-      const matchesCategory =
-        categoryNamesToMatch.length === 0 &&
-        selectedCategoryIds.length === 0
-          ? true
-          : selectedCategoryIds.some((id) => bookCategoryIds.includes(id)) ||
-            categoryNamesToMatch.some((name) =>
-              bookCategoryNames.includes(name),
-            );
-
-      const bookAuthorIds = [
-        extendedBook.authorId,
-        ...(extendedBook.authorIds ?? []),
-        ...(book.authors?.flatMap((author) => [
-          author.id,
-          (author as { authorId?: string | number }).authorId,
-        ]) ?? []),
-      ]
-        .filter((id) => id !== undefined && id !== null)
-        .map(String);
-      const bookAuthorNames = [
-        book.author,
-        ...(book.authors?.map((author) => author.name) ?? []),
-      ]
-        .filter((name): name is string => Boolean(name))
-        .map((name) => name.toLowerCase());
-      const authorNamesToMatch = [
-        ...selectedAuthors.map((name) => name.toLowerCase()),
-        ...authorNamesFromIds,
-      ];
-      const matchesAuthor =
-        selectedAuthorIds.length === 0 && authorNamesToMatch.length === 0
-          ? true
-          : selectedAuthorIds.some((id) => bookAuthorIds.includes(id)) ||
-            authorNamesToMatch.some((name) => bookAuthorNames.includes(name));
-
-      const publisher = book.publisher;
-      const publisherData =
-        publisher && typeof publisher === "object"
-          ? (publisher as {
-              id?: string | number;
-              publisherId?: string | number;
-              name?: string;
-            })
-          : undefined;
-      const bookPublisherIds = [
-        extendedBook.publisherId,
-        publisherData?.id,
-        publisherData?.publisherId,
-      ]
-        .filter((id) => id !== undefined && id !== null)
-        .map(String);
-      const bookPublisherNames = [
-        typeof publisher === "string" ? publisher : publisherData?.name,
-      ]
-        .filter((name): name is string => Boolean(name))
-        .map((name) => name.toLowerCase());
-      const publisherNamesToMatch = [
-        ...selectedPublishers.map((name) => name.toLowerCase()),
-        ...publisherNamesFromIds,
-      ];
-      const matchesPublisher =
-        selectedPublisherIds.length === 0 &&
-        publisherNamesToMatch.length === 0
-          ? true
-          : selectedPublisherIds.some((id) => bookPublisherIds.includes(id)) ||
-            publisherNamesToMatch.some((name) =>
-              bookPublisherNames.includes(name),
-            );
-
-      if (!matchesCategory || !matchesAuthor || !matchesPublisher) {
-        return false;
-      }
-
-      if (!keyword) return true;
-
-      const title = book.title?.toLowerCase() ?? "";
-      const authorNames = bookAuthorNames.join(" ");
-      const categoryNames = bookCategoryNames.join(" ");
-      return (
-        title.includes(keyword) ||
-        authorNames.includes(keyword) ||
-        categoryNames.includes(keyword)
-      );
-    });
-  }, [
-    authors,
-    books,
-    categories,
-    publishers,
-    searchTerm,
-    selectedAuthors,
-    selectedAuthorIds,
-    selectedCategories,
-    selectedCategoryIds,
-    selectedPublisherIds,
-    selectedPublishers,
-  ]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredBooks.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages - 1);
-  const pagedBooks = useMemo(() => {
-    const start = safePage * PAGE_SIZE;
-    return filteredBooks.slice(start, start + PAGE_SIZE);
-  }, [filteredBooks, safePage]);
+  const safePage = Math.min(currentPage, Math.max(totalPages - 1, 0));
 
   const handlePageChange = (nextPage: number) => {
-    const clampedPage = Math.max(0, Math.min(nextPage, totalPages - 1));
+    const clampedPage = Math.max(0, Math.min(nextPage, Math.max(totalPages - 1, 0)));
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set("page", String(clampedPage));
     setSearchParams(nextParams);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   useEffect(() => {
+    const needsNameResolution =
+      selectedCategories.length > 0 ||
+      selectedAuthors.length > 0 ||
+      selectedPublishers.length > 0;
+    if (needsNameResolution && !filtersLoaded) {
+      return;
+    }
+
+    let cancelled = false;
     const loadBooks = async () => {
       setIsLoading(true);
       try {
-        const params: Record<string, string | string[]> = {
-          page: "0",
-          size: "200",
+        const params: Record<string, string | number> = {
+          page: currentPage,
+          size: PAGE_SIZE,
         };
 
-        if (selectedCategoryIds.length) {
-          params.categoryId = selectedCategoryIds;
+        if (effectiveCategoryIds.length) {
+          params.categoryIds = effectiveCategoryIds.join(",");
         }
-        if (selectedAuthorIds.length) {
-          params.authorId = selectedAuthorIds;
+        if (effectiveAuthorIds.length) {
+          params.authorIds = effectiveAuthorIds.join(",");
         }
-        if (selectedPublisherIds.length) {
-          params.publisherId = selectedPublisherIds;
+        if (effectivePublisherIds.length) {
+          params.publisherIds = effectivePublisherIds.join(",");
         }
-        if (sortOption) params.sort = mapSortOptionToBackend(sortOption);
+        if (debouncedSearch) {
+          params.keyword = debouncedSearch;
+        }
+        if (sortOption) {
+          params.sort = mapSortOptionToBackend(sortOption);
+        }
 
         const bookRes = await getBooks(params);
-        const responseData = normalizeResponseData(bookRes as any);
-        const bookPayload = getSafeArray(responseData);
-        setBooks(Array.isArray(bookPayload) ? (bookPayload as Book[]) : []);
+        if (cancelled) return;
+
+        const rawPayload = bookRes?.data as
+          | Book[]
+          | {
+              content?: Book[];
+              data?: Book[];
+              totalElements?: number;
+              totalPages?: number;
+            }
+          | undefined;
+        const bookPayload = Array.isArray(rawPayload)
+          ? rawPayload
+          : getSafeArray(normalizeResponseData(bookRes as any));
+        const resolvedBooks = Array.isArray(bookPayload)
+          ? (bookPayload as Book[])
+          : [];
+
+        setBooks(resolvedBooks);
+        if (!Array.isArray(rawPayload) && rawPayload && typeof rawPayload === "object") {
+          setTotalElements(
+            Number(rawPayload.totalElements ?? resolvedBooks.length),
+          );
+          setTotalPages(Math.max(1, Number(rawPayload.totalPages ?? 1)));
+        } else {
+          setTotalElements(resolvedBooks.length);
+          setTotalPages(1);
+        }
       } catch (error) {
-        console.error("Failed to fetch books", error);
+        if (!cancelled) {
+          console.error("Failed to fetch books", error);
+        }
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
-    loadBooks();
+    void loadBooks();
+    return () => {
+      cancelled = true;
+    };
   }, [
-    selectedCategoryIds,
-    selectedAuthorIds,
-    selectedPublisherIds,
+    currentPage,
+    debouncedSearch,
+    effectiveAuthorIds,
+    effectiveCategoryIds,
+    effectivePublisherIds,
+    filtersLoaded,
+    selectedAuthors.length,
+    selectedCategories.length,
+    selectedPublishers.length,
     sortOption,
   ]);
 
@@ -572,7 +523,7 @@ export default function Products() {
           <p className="mb-3 text-sm text-on-surface-variant">
             {isLoading
               ? "Đang tải kết quả..."
-              : `${filteredBooks.length.toLocaleString("vi-VN")} cuốn sách`}
+              : `${totalElements.toLocaleString("vi-VN")} cuốn sách`}
           </p>
 
           <div className="flex w-full min-w-0 items-center gap-3">
@@ -635,11 +586,10 @@ export default function Products() {
               ></div>
             ))}
           </div>
-        ) : pagedBooks.length > 0 ? (
+        ) : books.length > 0 ? (
           <>
-            {/* BÍ KÍP: Cập nhật lưới Grid thêm xl:grid-cols-5 */}
             <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 md:gap-6">
-              {pagedBooks.map((book, index) => (
+              {books.map((book, index) => (
                 <BookCard
                   key={book.id ?? book.bookId ?? `book-${index}`}
                   book={book}

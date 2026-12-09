@@ -2,6 +2,7 @@ import { resolveAssetUrl } from "../../lib/utils";
 import React, { useEffect, useMemo, useState } from "react";
 import { Search, Plus, Edit2, Trash2, X } from "lucide-react";
 import { toast } from "react-toastify";
+import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
 import {
   createBook,
   deleteBook,
@@ -536,17 +537,27 @@ export function BookManagement() {
     setImageErrorMap((prev) => ({ ...prev, [key]: true }));
   };
 
-  const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Bạn có chắc chắn muốn xóa sách này?")) {
-      return;
-    }
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | number | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
 
+  const handleDelete = (id: string | number) => {
+    setPendingDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (pendingDeleteId == null) return;
+    setDeleting(true);
     try {
-      await deleteBook(id);
-      toast.success("Book deleted successfully");
+      await deleteBook(pendingDeleteId);
+      toast.success("Xóa sách thành công.");
+      setPendingDeleteId(null);
       await fetchBooks(page, search);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Delete failed");
+      toast.error(err instanceof Error ? err.message : "Xóa sách thất bại.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -1025,6 +1036,14 @@ export function BookManagement() {
           </div>
         </div>
       ) : null}
+      <ConfirmDialog
+        open={pendingDeleteId != null}
+        title="Xác nhận xóa sách"
+        message="Bạn có chắc chắn muốn xóa cuốn sách này? Sách sẽ được ẩn khỏi cửa hàng."
+        loading={deleting}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteId(null)}
+      />
     </div>
   );
 }

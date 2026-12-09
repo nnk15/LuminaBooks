@@ -116,20 +116,26 @@ export default function Checkout() {
 
     const normalizedItems = selectedCheckoutItems
       .map((item: any) => {
-        const bookId =
+        const rawBookId =
           item?.bookId ?? item?.book?.bookId ?? item?.book?.id ?? item?.id;
+        const numericBookId = Number(rawBookId);
         const quantity = Number(item?.quantity ?? 1);
 
-        if (!bookId || !Number.isFinite(quantity) || quantity <= 0) {
+        if (
+          !Number.isFinite(numericBookId) ||
+          numericBookId <= 0 ||
+          !Number.isFinite(quantity) ||
+          quantity <= 0
+        ) {
           return null;
         }
 
         return {
-          bookId: String(bookId),
+          bookId: numericBookId,
           quantity,
         };
       })
-      .filter(Boolean);
+      .filter((item): item is { bookId: number; quantity: number } => Boolean(item));
 
     if (!normalizedItems.length) {
       toast.error("Không tìm thấy sản phẩm hợp lệ để tạo đơn hàng.");
@@ -193,15 +199,11 @@ export default function Checkout() {
     setSubmitting(true);
     try {
       const orderPayload = {
-        ...(finalAddressId != null ? { addressId: finalAddressId } : {}),
-        ...(address ? { address } : {}),
-        paymentMethod: paymentMethod,
-        voucherCode: appliedVoucherCode,
+        addressId: finalAddressId,
+        paymentMethod,
+        ...(appliedVoucherCode ? { voucherCode: appliedVoucherCode } : {}),
         shippingFee: DEFAULT_SHIPPING_FEE,
         items: normalizedItems,
-        orderItems: normalizedItems,
-        bookItems: normalizedItems,
-        books: normalizedItems,
       };
 
       const response = await createOrder(orderPayload);
