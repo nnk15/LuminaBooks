@@ -1,0 +1,28 @@
+groups:
+  - name: lumina
+    rules:
+      - alert: LuminaTargetUnavailable
+        expr: probe_success{job="uptime"} == 0 or up{job=~"uptime|quarkus"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Không truy cập được {{ $labels.instance }}'
+      - alert: LuminaHighHttpErrorRate
+        expr: |
+          sum by (instance) (rate(http_server_requests_seconds_count{job="quarkus",status=~"5.."}[5m]))
+          / on (instance)
+          sum by (instance) (rate(http_server_requests_seconds_count{job="quarkus"}[5m])) > 0.05
+          and on (instance) sum by (instance) (increase(http_server_requests_seconds_count{job="quarkus"}[5m])) >= 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Tỷ lệ HTTP 5xx vượt 5% tại {{ $labels.instance }}'
+      - alert: LuminaHighProbeLatency
+        expr: avg_over_time(probe_duration_seconds{job="uptime"}[5m]) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Thời gian phản hồi vượt 2 giây tại {{ $labels.instance }}'

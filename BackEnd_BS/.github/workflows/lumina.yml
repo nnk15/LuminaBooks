@@ -1,0 +1,103 @@
+name: Build and deploy LuminaBooks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      frontend_ref:
+        description: Frontend branch, tag or commit
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: lumina-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B verify
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && vars.FRONTEND_REPOSITORY != ''
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: BackEnd_BS
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ vars.FRONTEND_REPOSITORY }}
+          ref: ${{ inputs.frontend_ref || vars.FRONTEND_REF }}
+          token: ${{ secrets.FRONTEND_READ_TOKEN || github.token }}
+          path: FontEnd_BS
+          persist-credentials: false
+      - name: Build and install in CI
+        working-directory: BackEnd_BS
+        run: bash ops/start-local.sh
+      - name: Test application and monitoring
+        working-directory: BackEnd_BS
+        run: |
+          python3 ops/integration-smoke.py http://127.0.0.1:8080 .runtime/.env
+          docker compose --env-file .runtime/.env exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+          docker compose --env-file .runtime/.env exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+      - name: Publish tested images and record digests
+        working-directory: BackEnd_BS
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          registry="ghcr.io/${REPOSITORY,,}"
+          mkdir release
+          cp compose.yaml release/
+          cp -R ops release/
+          for service in commerce content web; do
+            image="$registry-$service"
+            version="$image:$GITHUB_SHA-$GITHUB_RUN_ATTEMPT"
+            docker tag "lumina/$service:local" "$version"
+            docker push "$version"
+            digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$version" | grep -F "$image@sha256:" | head -n 1)
+            test -n "$digest"
+            printf '%s_IMAGE=%s\n' "${service^^}" "$digest" >> release/images.env
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumina-release
+          path: BackEnd_BS/release
+          if-no-files-found: error
+          overwrite: true
+      - name: Logs if verification fails
+        if: failure()
+        working-directory: BackEnd_BS
+        run: docker compose --env-file .runtime/.env logs --no-color --tail 120
+
+  staging:
+    if: vars.DEPLOY_ENABLED == 'true'
+    needs: release
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: staging
+
+  production:
+    if: vars.DEPLOY_ENABLED == 'true'
+    needs: staging
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: production

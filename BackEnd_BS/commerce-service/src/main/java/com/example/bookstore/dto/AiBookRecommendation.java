@@ -1,0 +1,25 @@
+package com.example.bookstore.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class AiBookRecommendation {
+    private Long bookId;
+    private String title;
+    private List<String> authors;
+    private List<String> categories;
+    private BigDecimal price;
+    private Integer discountPercent;
+    private BigDecimal finalPrice;
+    private String coverImage;
+    private Integer stockQuantity;
+}

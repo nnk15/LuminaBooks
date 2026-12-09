@@ -1,0 +1,44 @@
+name: Deploy a LuminaBooks release
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: lumina-deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, "lumina-${{ inputs.target }}"]
+    environment: ${{ inputs.target }}
+    env:
+      DEPLOY_ROOT: ${{ vars.LUMINA_DEPLOY_ROOT }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lumina-release
+          path: release
+      - name: Install or update
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_ROOT"
+          mkdir -p "$DEPLOY_ROOT/releases"
+          release_dir=$(mktemp -d "$DEPLOY_ROOT/releases/$GITHUB_SHA-XXXXXX")
+          cp -R release/. "$release_dir/"
+          bash "$release_dir/ops/init-env.sh" "$DEPLOY_ROOT"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -f "$DOCKER_CONFIG/config.json"; rmdir "$DOCKER_CONFIG" 2>/dev/null || true' EXIT
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          bash "$release_dir/ops/deploy.sh" "$DEPLOY_ROOT" "$release_dir" "lumina-$TARGET"

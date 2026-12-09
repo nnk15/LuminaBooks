@@ -1,0 +1,14 @@
+services:
+  commerce:
+    build:
+      context: .
+      args:
+        SERVICE: commerce-service
+  content:
+    build:
+      context: .
+      args:
+        SERVICE: content-service
+  web:
+    build:
+      context: ../FontEnd_BS

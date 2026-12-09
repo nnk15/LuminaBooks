@@ -1,0 +1,8 @@
+**/target
+.git
+.github
+.env
+.runtime
+uploads
+ops
+README.md

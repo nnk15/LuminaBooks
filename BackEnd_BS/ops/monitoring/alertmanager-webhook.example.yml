@@ -1,0 +1,11 @@
+route:
+  receiver: operations
+  group_by: [alertname, instance]
+  group_wait: 20s
+  group_interval: 5m
+  repeat_interval: 4h
+receivers:
+  - name: operations
+    webhook_configs:
+      - url: https://alerts.example.org/lumina
+        send_resolved: true
