@@ -203,7 +203,7 @@ export function VoucherManagement() {
   };
 
   const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Delete this voucher?")) {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa mã giảm giá này?")) {
       return;
     }
 

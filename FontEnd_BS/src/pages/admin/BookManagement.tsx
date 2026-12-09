@@ -537,7 +537,7 @@ export function BookManagement() {
   };
 
   const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Delete this book?")) {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa sách này?")) {
       return;
     }
 

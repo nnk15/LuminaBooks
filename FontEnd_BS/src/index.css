@@ -121,7 +121,7 @@
 }
 
 body {
-  @apply bg-background text-on-background font-body-md antialiased;
+  @apply bg-background text-on-background font-sans text-[15px] leading-relaxed antialiased;
 }
 
 /* Customer-only overrides. Keep the legacy @theme values above for admin. */

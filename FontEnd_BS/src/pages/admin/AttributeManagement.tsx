@@ -207,7 +207,7 @@ export function AttributeManagement() {
   };
 
   const handleDelete = async (id: string | number) => {
-    if (!window.confirm("Delete this item?")) {
+    if (!window.confirm("Bạn có chắc chắn muốn xóa mục này?")) {
       return;
     }
 

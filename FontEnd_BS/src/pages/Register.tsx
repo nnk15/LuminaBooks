@@ -96,8 +96,8 @@ export default function Register() {
   return (
     <div className="min-h-[calc(100vh-80px)] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-xl border border-outline-variant bg-surface p-6 sm:p-8 shadow-md">
-        <h1 className="text-3xl font-bold text-primary mb-4">Đăng ký</h1>
-        <p className="text-on-surface-variant mb-8">
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary mb-3">Đăng ký</h1>
+        <p className="text-sm text-on-surface-variant mb-7">
           Tạo tài khoản mới để mua sách và theo dõi đơn hàng.
         </p>
 

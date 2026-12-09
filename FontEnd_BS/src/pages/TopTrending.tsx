@@ -113,14 +113,14 @@ export default function TopTrending() {
     // BÍ KÍP: Đổi max-w-[1280px] thành max-w-[1536px] w-full và đồng bộ padding
     <div className="max-w-[1536px] w-full mx-auto px-4 md:px-8 lg:px-12 py-8 md:py-12">
       <div className="max-w-3xl">
-        <div className="customer-gold inline-flex items-center gap-3 mb-3 text-sm uppercase tracking-widest font-semibold">
-          <Trophy className="w-5 h-5" />
+        <div className="customer-gold inline-flex items-center gap-2.5 mb-2 text-xs uppercase tracking-widest font-semibold">
+          <Trophy className="w-4 h-4" />
           BẢNG VÀNG
         </div>
-        <h1 className="font-serif text-3xl md:text-4xl font-bold text-primary">
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
           Top Sách Bán Chạy Nhất
         </h1>
-        <p className="mt-4 text-sm text-on-surface-variant max-w-2xl leading-7">
+        <p className="mt-3 text-sm md:text-[15px] text-on-surface-variant max-w-2xl leading-relaxed">
           Khám phá những tựa sách được độc giả yêu thích nhất hiện nay. Danh
           sách được xếp hạng theo số lượng bán ra, giúp bạn nhanh chóng tìm thấy
           những cuốn sách phổ biến nhất.
@@ -169,7 +169,7 @@ export default function TopTrending() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
             <Sparkles className="w-6 h-6 text-primary" />
-            <h2 className="text-2xl font-serif font-bold text-primary">
+            <h2 className="text-xl sm:text-2xl font-serif font-bold text-primary">
               BXH Theo Thể Loại
             </h2>
           </div>
@@ -215,7 +215,7 @@ export default function TopTrending() {
       <section className="mt-16">
         <div className="flex items-center gap-3">
           <ThumbsUp className="w-6 h-6 text-primary" />
-          <h2 className="text-2xl font-serif font-bold text-primary">
+          <h2 className="text-xl sm:text-2xl font-serif font-bold text-primary">
             Có Thể Bạn Sẽ Thích
           </h2>
         </div>

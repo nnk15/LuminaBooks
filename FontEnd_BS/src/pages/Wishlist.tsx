@@ -44,13 +44,13 @@ export default function Wishlist() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-10 py-8 md:py-10">
       <div className="mb-8 flex flex-col gap-2">
-        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
           Yêu thích
         </p>
-        <h1 className="font-serif text-3xl md:text-4xl font-bold text-primary">
+        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
           Sách bạn đã lưu
         </h1>
-        <p className="text-sm md:text-base text-on-surface-variant">
+        <p className="text-sm md:text-[15px] text-on-surface-variant">
           Danh sách những cuốn sách bạn muốn đọc hoặc mua sau.
         </p>
       </div>
@@ -104,7 +104,7 @@ export default function Wishlist() {
                     <div>
                       {/* ❤️ HIỂN THỊ ĐẦY ĐỦ TẤT CẢ THỂ LOẠI (CATEGORY BADGES) */}
                       <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className="rounded-full bg-primary/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider text-primary">
                           Yêu thích
                         </span>
 
@@ -112,20 +112,20 @@ export default function Wishlist() {
                           book.categories.map((cat: any, idx: number) => (
                             <span
                               key={cat?.categoryId ?? cat?.id ?? idx}
-                              className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-surface-container px-2 py-0.5 rounded border border-outline-variant/20"
+                              className="text-xs font-medium text-primary uppercase tracking-wide bg-surface-container px-2 py-0.5 rounded border border-outline-variant/25"
                             >
                               {cat.name}
                             </span>
                           ))
                         ) : book.category ? (
-                          <span className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-surface-container px-2 py-0.5 rounded border border-outline-variant/20">
+                          <span className="text-xs font-medium text-primary uppercase tracking-wide bg-surface-container px-2 py-0.5 rounded border border-outline-variant/25">
                             {book.category}
                           </span>
                         ) : null}
                       </div>
 
                       <Link to={`/products/${currentBookId}`}>
-                        <h2 className="font-serif text-xl font-bold text-primary leading-snug hover:underline line-clamp-2">
+                        <h2 className="font-serif text-lg font-bold text-primary leading-snug hover:underline line-clamp-2">
                           {book.title}
                         </h2>
                       </Link>

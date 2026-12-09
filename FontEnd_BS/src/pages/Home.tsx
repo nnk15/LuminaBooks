@@ -175,10 +175,10 @@ export default function Home() {
       <section className="max-w-[1440px] mx-auto px-4 md:px-10 w-full">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
           <div>
-            <h2 className="font-serif text-3xl md:text-4xl font-bold text-primary">
+            <h2 className="font-serif text-2xl md:text-3xl font-bold text-primary">
               Danh mục nổi bật
             </h2>
-            <p className="text-on-surface-variant max-w-xl">
+            <p className="text-sm md:text-[15px] text-on-surface-variant max-w-xl mt-1">
               Khám phá từng thể loại sách phù hợp với cảm hứng và nhu cầu của
               bạn.
             </p>
@@ -256,7 +256,7 @@ export default function Home() {
                       </div>
                     )}
                   </div>
-                  <h3 className="text-xl font-semibold mb-2 text-on-surface group-hover/card:text-primary transition-colors">
+                  <h3 className="text-lg font-semibold mb-1.5 text-on-surface group-hover/card:text-primary transition-colors">
                     {category?.name ?? "Đang cập nhật"}
                   </h3>
                   <p className="text-sm text-on-surface-variant line-clamp-2">
@@ -275,10 +275,10 @@ export default function Home() {
       <section className="max-w-[1440px] mx-auto px-4 md:px-10 w-full">
         <div className="flex items-end justify-between mb-8 md:mb-10">
           <div>
-            <h2 className="font-serif text-3xl md:text-4xl font-bold text-primary mb-3">
+            <h2 className="font-serif text-2xl md:text-3xl font-bold text-primary mb-2">
               Sách Nổi Bật
             </h2>
-            <p className="text-on-surface-variant max-w-xl">
+            <p className="text-sm md:text-[15px] text-on-surface-variant max-w-xl">
               Những tác phẩm được yêu thích nhất trong tháng, không thể bỏ lỡ.
             </p>
           </div>

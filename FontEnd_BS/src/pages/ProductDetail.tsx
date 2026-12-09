@@ -1,4 +1,6 @@
 import { BOOK_PLACEHOLDER_IMAGE, resolveAssetUrl } from "../lib/utils";
+import { getAuthToken } from "../lib/authStorage";
+import { DEFAULT_SHIPPING_FEE } from "../lib/voucherUtils";
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
@@ -197,7 +199,8 @@ export default function ProductDetail() {
         items: [checkoutItem],
         subtotal: checkoutItem.totalPrice,
         discountAmount: 0,
-        total: checkoutItem.totalPrice,
+        shippingFee: DEFAULT_SHIPPING_FEE,
+        total: checkoutItem.totalPrice + DEFAULT_SHIPPING_FEE,
         voucher: null,
       },
     });
@@ -309,7 +312,7 @@ export default function ProductDetail() {
   const handleReviewSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const token = localStorage.getItem("token");
+    const token = getAuthToken();
     if (!token || !user) {
       toast.error("Vui lòng đăng nhập để gửi đánh giá.");
       navigate("/login");
@@ -454,10 +457,10 @@ export default function ProductDetail() {
         </div>
 
         <div className="min-w-0 w-full lg:w-auto lg:flex-1">
-          <h1 className="font-serif text-3xl md:text-4xl font-bold text-primary mb-2 leading-tight">
+          <h1 className="font-serif text-2xl sm:text-3xl md:text-[34px] font-bold text-primary mb-2 leading-tight">
             {book.title}
           </h1>
-          <div className="text-lg text-on-surface-variant mb-4">
+          <div className="text-base text-on-surface-variant mb-4">
             Tác giả:{" "}
             <span className="font-semibold text-primary">
               {getAuthorName(book)}
@@ -504,11 +507,11 @@ export default function ProductDetail() {
           </div>
 
           <div className="flex flex-wrap items-end gap-4 mb-8 pb-8 border-b border-outline-variant">
-            <div className="font-serif text-3xl md:text-4xl font-bold text-primary">
+            <div className="font-serif text-2xl sm:text-3xl font-bold text-primary">
               {getBookDiscountedPrice(book).toLocaleString("vi-VN")}đ
             </div>
             {Number(book.discountPercent ?? 0) > 0 && (
-              <div className="text-lg text-on-surface-variant line-through mb-1">
+              <div className="text-base text-on-surface-variant line-through mb-1">
                 {Number(book.price ?? 0).toLocaleString("vi-VN")}đ
               </div>
             )}
@@ -765,12 +768,17 @@ export default function ProductDetail() {
                   <span>Giảm giá</span>
                   <span>0đ</span>
                 </div>
-                <div className="flex justify-between font-semibold text-on-surface">
+                <div className="flex justify-between text-on-surface-variant">
+                  <span>Phí vận chuyển</span>
+                  <span>{DEFAULT_SHIPPING_FEE.toLocaleString("vi-VN")}đ</span>
+                </div>
+                <div className="flex justify-between border-t border-outline-variant/30 pt-2 font-semibold text-on-surface">
                   <span>Tổng thanh toán</span>
-                  <span>
-                    {(getBookDiscountedPrice(book) * quantity).toLocaleString(
-                      "vi-VN",
-                    )}
+                  <span className="text-primary">
+                    {(
+                      getBookDiscountedPrice(book) * quantity +
+                      DEFAULT_SHIPPING_FEE
+                    ).toLocaleString("vi-VN")}
                     đ
                   </span>
                 </div>

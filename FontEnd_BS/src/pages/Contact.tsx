@@ -32,7 +32,7 @@ export default function Contact() {
 
   return (
     <div className="max-w-[720px] mx-auto px-4 md:px-10 py-10">
-      <h1 className="font-serif text-3xl font-bold text-primary mb-6">
+      <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary mb-6">
         Liên hệ
       </h1>
       <form

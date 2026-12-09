@@ -45,10 +45,10 @@ export default function AboutUs() {
               <Sparkles className="h-4 w-4" />
               <span>Hành trình mang thế giới truyện tranh đến tay bạn</span>
             </div>
-            <h1 className="font-serif text-4xl font-bold leading-tight text-primary md:text-5xl">
+            <h1 className="font-serif text-3xl font-bold leading-tight text-primary md:text-4xl">
               Khơi nguồn đam mê đọc, một trang sách mỗi ngày.
             </h1>
-            <p className="text-lg leading-8 text-on-surface-variant">
+            <p className="text-base leading-7 text-on-surface-variant">
               Tại Lumina Books, chúng tôi tin rằng mỗi cuốn sách không chỉ là
               một món đồ mà còn là một cửa sổ mở ra những câu chuyện, cảm xúc và
               thế giới mới.
@@ -90,19 +90,19 @@ export default function AboutUs() {
         </div>
 
         <div className="flex flex-col justify-center space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-primary">
-            Our Story
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+            Câu chuyện của chúng tôi
           </p>
-          <h2 className="font-serif text-3xl font-bold text-primary md:text-4xl">
+          <h2 className="font-serif text-2xl font-bold text-primary md:text-3xl">
             Câu chuyện bắt đầu từ một tình yêu với từng trang giấy.
           </h2>
-          <p className="text-base leading-8 text-on-surface-variant">
-            Lumina Books được thành lập từ niềm đam mê với manga, comic và những
+          <p className="text-[15px] leading-7 text-on-surface-variant">
+            Lumina Books được thành lập từ niềm đam mê với văn học, tri thức và những
             câu chuyện có sức ảnh hưởng lâu dài. Chúng tôi nhận ra rằng nhiều
             người thích đọc nhưng lại khó tìm được nơi cung cấp sách chất lượng,
             bản quyền và phong cách phục vụ thật sự chu đáo.
           </p>
-          <p className="text-base leading-8 text-on-surface-variant">
+          <p className="text-[15px] leading-7 text-on-surface-variant">
             Vì vậy, website này ra đời để trở thành một không gian vừa dễ dàng
             khám phá, vừa chân thành kết nối người đọc với những tác phẩm tuyệt
             vời nhất.
@@ -113,13 +113,13 @@ export default function AboutUs() {
       <section className="space-y-6">
         {/* BÍ KÍP: Đổi max-w-3xl thành w-full, thêm lg:whitespace-nowrap để chữ chạy thẳng tắp trên 1 dòng */}
         <div className="w-full space-y-2">
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-primary">
-            Core Values
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+            Giá trị cốt lõi
           </p>
-          <h2 className="font-serif text-3xl font-bold text-primary md:text-4xl">
+          <h2 className="font-serif text-2xl font-bold text-primary md:text-3xl">
             Những giá trị làm nên trải nghiệm của chúng tôi.
           </h2>
-          <p className="text-base leading-8 text-on-surface-variant">
+          <p className="text-[15px] leading-7 text-on-surface-variant">
             Mỗi quyết định và từng lựa chọn đều hướng tới việc mang lại sự tin
             cậy, sự sáng tạo và niềm vui cho người đọc.
           </p>
@@ -136,10 +136,10 @@ export default function AboutUs() {
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                   <Icon className="h-6 w-6" />
                 </div>
-                <h3 className="mb-2 text-xl font-semibold text-on-surface">
+                <h3 className="mb-2 text-lg font-semibold text-on-surface">
                   {value.title}
                 </h3>
-                <p className="text-sm leading-7 text-on-surface-variant">
+                <p className="text-sm leading-relaxed text-on-surface-variant">
                   {value.description}
                 </p>
               </div>
@@ -153,10 +153,10 @@ export default function AboutUs() {
           {/* BÍ KÍP 1: Đổi max-w-2xl thành w-full */}
           <div className="min-w-0 w-full space-y-3">
             {/* BÍ KÍP 2: Thêm lg:whitespace-nowrap để cấm rớt dòng */}
-            <h2 className="font-serif text-3xl font-bold text-primary">
+            <h2 className="font-serif text-2xl font-bold text-primary md:text-3xl">
               Sẵn sàng bước vào một hành trình đọc sách mới?
             </h2>
-            <p className="text-base leading-8 text-on-surface-variant">
+            <p className="text-[15px] leading-7 text-on-surface-variant">
               Hãy quay lại và khám phá kho sách đa dạng, đầy cảm hứng của Lumina
               Books ngay hôm nay.
             </p>

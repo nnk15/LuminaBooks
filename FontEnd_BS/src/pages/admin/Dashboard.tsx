@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { toast } from "react-toastify";
 import {
   Banknote,
   Book,
@@ -270,7 +271,7 @@ export function Dashboard() {
     }
 
     if (fromDate && toDate && new Date(fromDate) > new Date(toDate)) {
-      window.alert("Từ ngày phải nhỏ hơn hoặc bằng Đến ngày");
+      toast.warning("Từ ngày phải nhỏ hơn hoặc bằng Đến ngày.");
       return;
     }
 

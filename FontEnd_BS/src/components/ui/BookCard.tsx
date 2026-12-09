@@ -117,7 +117,7 @@ export default function BookCard({ book, className }: BookCardProps) {
           }}
         />
         {(hasDiscount || book.badge) && (
-          <div className="absolute top-2 left-2 bg-error text-on-error text-[9px] font-bold px-1.5 py-0.5 rounded-sm shadow-sm z-10">
+          <div className="absolute top-2 left-2 bg-error text-on-error text-xs font-bold px-2 py-0.5 rounded-md shadow-sm z-10">
             {hasDiscount ? `-${discountPercent}%` : book.badge}
           </div>
         )}
@@ -129,8 +129,8 @@ export default function BookCard({ book, className }: BookCardProps) {
         <div>
           <div
             className={cn(
-              "mb-2 flex flex-wrap content-start items-start gap-1",
-              showAllCategories ? "min-h-11" : "h-11 overflow-hidden",
+              "mb-2 flex flex-wrap content-start items-start gap-1.5",
+              showAllCategories ? "min-h-12" : "h-12 overflow-hidden",
             )}
           >
             {categoriesList.length > 0 ? (
@@ -138,7 +138,7 @@ export default function BookCard({ book, className }: BookCardProps) {
                 {visibleCategories.map((cat: any, index: number) => (
                   <span
                     key={cat.categoryId ?? cat.id ?? index}
-                    className="h-fit rounded border border-outline-variant/20 bg-surface-container px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-on-surface-variant"
+                    className="h-fit rounded border border-outline-variant/25 bg-surface-container px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-on-surface-variant"
                   >
                     {cat.name}
                   </span>
@@ -153,7 +153,7 @@ export default function BookCard({ book, className }: BookCardProps) {
                         : `Xem thêm ${remainingCategoryCount} thể loại`
                     }
                     onClick={() => setShowAllCategories(!showAllCategories)}
-                    className="book-card-category-toggle h-fit rounded border border-outline-variant/30 px-1.5 py-0.5 text-[9px] font-medium leading-none text-on-surface-variant hover:bg-surface-container-high"
+                    className="book-card-category-toggle h-fit rounded border border-outline-variant/30 px-2 py-0.5 text-[11px] font-medium leading-tight text-on-surface-variant hover:bg-surface-container-high"
                   >
                     {showAllCategories
                       ? "Thu gọn"
@@ -162,22 +162,22 @@ export default function BookCard({ book, className }: BookCardProps) {
                 )}
               </>
             ) : (
-              <span className="text-xs font-medium text-primary uppercase tracking-wider">
+              <span className="text-[11px] font-medium text-primary uppercase tracking-wider">
                 Khác
               </span>
             )}
           </div>
 
-          {/* ❤️ 2. Cố định chiều cao Tiêu đề sách (luôn chiếm đúng không gian của 2 dòng) */}
+          {/* Cố định chiều cao Tiêu đề sách (luôn chiếm đúng 2 dòng) */}
           <Link
             to={`/products/${book.bookId ?? book.id}`}
-            className="font-serif font-bold text-base md:text-lg text-on-surface line-clamp-2 h-14 leading-snug hover:text-primary transition-colors mb-1 block"
+            className="font-serif font-bold text-[15px] md:text-base text-on-surface line-clamp-2 h-12 leading-snug hover:text-primary transition-colors mb-1 block"
           >
             {book.title}
           </Link>
 
           {hasRating ? (
-            <div className="flex items-center gap-1 text-sm mb-3">
+            <div className="flex items-center gap-1 text-xs sm:text-sm mb-2.5">
               <div className="customer-gold flex items-center gap-0.5">
                 {Array.from({ length: 5 }).map((_, index) => (
                   <span key={`${bookId}-star-${index}`}>
@@ -191,8 +191,8 @@ export default function BookCard({ book, className }: BookCardProps) {
             </div>
           ) : null}
 
-          {/* ❤️ 3. Cố định chiều cao Tên tác giả (1 dòng, nếu dài quá sẽ tự cắt bớt bằng dấu ...) */}
-          <div className="text-sm text-on-surface-variant truncate mb-4">
+          {/* Cố định chiều cao Tên tác giả (1 dòng) */}
+          <div className="text-xs sm:text-sm text-on-surface-variant truncate mb-3.5">
             {authorName || "Đang cập nhật"}
           </div>
         </div>
@@ -200,15 +200,15 @@ export default function BookCard({ book, className }: BookCardProps) {
         {/* Phần giá tiền và nút bấm luôn được đẩy sát xuống đáy */}
         <div className="flex flex-nowrap items-center justify-between gap-2 pt-3 border-t border-outline-variant">
           <div className="min-w-0">
-            <div className="whitespace-nowrap font-bold text-base md:text-xl text-primary leading-none">
+            <div className="whitespace-nowrap font-bold text-base md:text-lg text-primary leading-tight">
               {discountedPrice.toLocaleString("vi-VN")}đ
             </div>
             {hasDiscount ? (
-              <div className="text-sm text-on-surface-variant line-through mt-1">
+              <div className="text-xs text-on-surface-variant line-through mt-0.5">
                 {book.price.toLocaleString("vi-VN")}đ
               </div>
             ) : (
-              <div className="text-sm opacity-0 mt-1">0đ</div>
+              <div className="text-xs opacity-0 mt-0.5">0đ</div>
             )}
           </div>
 

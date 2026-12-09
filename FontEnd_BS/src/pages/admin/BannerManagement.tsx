@@ -138,7 +138,6 @@ export function BannerManagement() {
       toast.error("Lỗi: Banner này không có ID! Hãy kiểm tra lại Backend.", {
         hideProgressBar: true,
       });
-      console.log("Dữ liệu banner bị lỗi thiếu ID:", banner);
       return;
     }
 

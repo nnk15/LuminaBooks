@@ -509,10 +509,10 @@ export default function BookAdvisorChat() {
                 <Sparkles className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="truncate text-sm font-bold leading-tight text-on-primary">
+                <h2 className="truncate text-[15px] font-bold leading-tight text-on-primary">
                   Lumina AI — Tư vấn sách
                 </h2>
-                <p className="truncate text-[11px] text-on-primary/85">
+                <p className="truncate text-xs text-on-primary/85">
                   {aiEnabled
                     ? `Gemini AI (${aiModel})`
                     : aiEnabled === false
@@ -558,7 +558,7 @@ export default function BookAdvisorChat() {
 
           {/* Active Page Context Bar */}
           {currentBookId !== null && (
-            <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 bg-primary/5 px-4 py-1.5 text-[11px] text-primary">
+            <div className="flex items-center justify-between gap-2 border-b border-outline-variant/40 bg-primary/5 px-4 py-2 text-xs text-primary">
               <span className="flex items-center gap-1.5 truncate font-medium">
                 <BookOpen className="h-3.5 w-3.5 shrink-0" />
                 {contextBookTitle
@@ -633,11 +633,11 @@ export default function BookAdvisorChat() {
                                 <span className="font-mono text-xs font-bold text-primary">
                                   {voucher.code}
                                 </span>
-                                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
                                   {formatVoucherDiscount(voucher)}
                                 </span>
                               </div>
-                              <p className="mt-0.5 truncate text-[11px] text-on-surface-variant">
+                              <p className="mt-0.5 truncate text-xs text-on-surface-variant">
                                 {voucher.description ||
                                   (voucher.minOrderValue
                                     ? `Đơn tối thiểu ${formatVnd(voucher.minOrderValue)}`
@@ -647,7 +647,7 @@ export default function BookAdvisorChat() {
                             <button
                               type="button"
                               onClick={() => void handleCopyVoucher(voucher.code)}
-                              className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-on-primary transition hover:bg-primary-container"
+                              className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary transition hover:bg-primary-container"
                             >
                               {isCopied ? (
                                 <>
@@ -702,11 +702,11 @@ export default function BookAdvisorChat() {
                                 <Link
                                   to={`/products/${book.bookId}`}
                                   onClick={() => setIsOpen(false)}
-                                  className="line-clamp-2 text-xs font-semibold text-on-surface hover:text-primary"
+                                  className="line-clamp-2 text-[13px] font-semibold text-on-surface hover:text-primary"
                                 >
                                   {book.title}
                                 </Link>
-                                <div className="mt-0.5 flex items-center gap-2 text-[11px] text-on-surface-variant">
+                                <div className="mt-0.5 flex items-center gap-2 text-xs text-on-surface-variant">
                                   {book.authors && book.authors.length > 0 && (
                                     <span className="truncate">
                                       {book.authors.join(", ")}
@@ -725,15 +725,15 @@ export default function BookAdvisorChat() {
                               </div>
                               <div className="mt-1.5 flex items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-xs font-bold text-primary">
+                                  <span className="text-[13px] font-bold text-primary">
                                     {formatVnd(book.finalPrice ?? book.price)}
                                   </span>
                                   {hasDiscount && (
                                     <>
-                                      <span className="text-[10px] text-on-surface-variant line-through">
+                                      <span className="text-[11px] text-on-surface-variant line-through">
                                         {formatVnd(book.price)}
                                       </span>
-                                      <span className="rounded bg-error/10 px-1 py-0.5 text-[10px] font-semibold text-error">
+                                      <span className="rounded bg-error/10 px-1.5 py-0.5 text-[11px] font-semibold text-error">
                                         -{book.discountPercent}%
                                       </span>
                                     </>
@@ -743,7 +743,7 @@ export default function BookAdvisorChat() {
                                   type="button"
                                   disabled={!inStock || isAdding}
                                   onClick={() => void handleQuickAddToCart(book)}
-                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition ${
                                     isAdded
                                       ? "bg-emerald-600 text-white"
                                       : inStock

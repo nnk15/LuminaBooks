@@ -64,6 +64,21 @@ const mapSortOptionToBackend = (option: string) => {
   }
 };
 
+const mapBackendSortToOption = (sortParam: string | null) => {
+  switch (sortParam) {
+    case "id,desc":
+      return "Mới nhất";
+    case "sold,desc":
+      return "Bán chạy nhất";
+    case "price,asc":
+      return "Giá từ thấp đến cao";
+    case "price,desc":
+      return "Giá từ cao đến thấp";
+    default:
+      return "";
+  }
+};
+
 const getFilterParamValues = (params: URLSearchParams, keys: string[]) => {
   for (const key of keys) {
     const values = params.getAll(key);
@@ -82,7 +97,9 @@ export default function Products() {
   const [publishers, setPublishers] = useState<Publisher[]>([]);
   const [books, setBooks] = useState<Book[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [sortOption, setSortOption] = useState("");
+  const [sortOption, setSortOption] = useState(() =>
+    mapBackendSortToOption(searchParams.get("sort")),
+  );
   const [sortOpen, setSortOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") ?? "",
@@ -161,9 +178,9 @@ export default function Products() {
     const loadFilters = async () => {
       try {
         const [categoryRes, authorRes, publisherRes] = await Promise.all([
-          getCategories({ size: 1000 }),
-          getAuthors({ size: 1000 }),
-          getPublishers({ size: 1000 }),
+          getCategories({ size: 200 }),
+          getAuthors({ size: 200 }),
+          getPublishers({ size: 200 }),
         ]);
 
         const categoryResAny = categoryRes as any;
@@ -221,6 +238,10 @@ export default function Products() {
     const urlSearchTerm = searchParams.get("search") ?? "";
     if (urlSearchTerm !== searchTerm) {
       setSearchTerm(urlSearchTerm);
+    }
+    const urlSortOption = mapBackendSortToOption(searchParams.get("sort"));
+    if (urlSortOption !== sortOption) {
+      setSortOption(urlSortOption);
     }
   }, [searchParams]);
 
@@ -545,7 +566,7 @@ export default function Products() {
 
       <div className="grow min-w-0">
         <div className="mb-6">
-          <h1 className="font-serif text-3xl font-bold text-primary">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
             Khám phá sách
           </h1>
           <p className="mb-3 text-sm text-on-surface-variant">

@@ -58,13 +58,13 @@ export default function Header() {
           </button>
           <Link
             to="/"
-            className="text-lg md:text-2xl font-serif font-bold text-primary tracking-tight whitespace-nowrap"
+            className="text-xl md:text-2xl font-serif font-bold text-primary tracking-tight whitespace-nowrap"
           >
             Lumina Books
           </Link>
         </div>
 
-        <nav className="customer-nav order-3 hidden w-full md:flex flex-wrap items-center justify-center gap-x-6 gap-y-1 font-medium lg:order-none lg:w-auto lg:justify-self-center">
+        <nav className="customer-nav order-3 hidden w-full md:flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-[15px] font-medium lg:order-none lg:w-auto lg:justify-self-center">
           <NavLink
             to="/"
             className="text-on-surface hover:text-primary transition-colors py-2 relative group"
@@ -126,7 +126,7 @@ export default function Header() {
             className="p-2 text-on-surface-variant hover:text-primary hover:bg-surface-variant/50 rounded-full transition-all relative"
           >
             <ShoppingCart className="w-5 h-5 md:w-6 md:h-6" />
-            <span className="absolute top-0 right-0 bg-error text-on-error text-[10px] font-bold h-4 w-4 rounded-full flex items-center justify-center translate-x-1/4 -translate-y-1/4 border-2 border-surface">
+            <span className="absolute top-0 right-0 bg-error text-on-error text-[11px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center translate-x-1/4 -translate-y-1/4 border-2 border-surface leading-none">
               {cartCount}
             </span>
           </button>
@@ -175,7 +175,7 @@ export default function Header() {
               to={item.to}
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
-                `rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                `rounded-xl px-3 py-2.5 text-[15px] transition-colors ${
                   isActive
                     ? "bg-primary/10 text-primary font-semibold"
                     : "text-on-surface-variant hover:bg-surface-variant/40 hover:text-primary"

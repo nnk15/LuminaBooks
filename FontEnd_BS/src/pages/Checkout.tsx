@@ -7,6 +7,24 @@ import { getCartItems } from "../services/cartService";
 import { createUserAddress, getUserAddresses } from "../services/userService";
 import type { CartItem } from "../types";
 import { useCart } from "../contexts/CartContext";
+import { DEFAULT_SHIPPING_FEE } from "../lib/voucherUtils";
+
+type CheckoutLocationState = {
+  profile?: { fullName?: string; email?: string; phone?: string };
+  address?: string;
+  addressId?: number | string | null;
+  shippingRecipient?: {
+    fullName?: string;
+    phone?: string;
+    address?: string;
+  };
+  items?: Array<CartItem & Record<string, any>>;
+  subtotal?: number;
+  discountAmount?: number;
+  shippingFee?: number;
+  total?: number;
+  voucher?: string | null;
+};
 
 function isSafePaymentRedirectUrl(rawUrl: string): boolean {
   try {
@@ -25,6 +43,12 @@ function isSafePaymentRedirectUrl(rawUrl: string): boolean {
 
 export default function Checkout() {
   const location = useLocation();
+  const locationState = (location.state ?? undefined) as
+    | CheckoutLocationState
+    | undefined;
+  const stateItems = Array.isArray(locationState?.items)
+    ? locationState.items
+    : [];
   const { refreshCartCount } = useCart();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -33,9 +57,42 @@ export default function Checkout() {
   const [addressId, setAddressId] = useState<number | string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "VNPAY">("COD");
   const [submitting, setSubmitting] = useState(false);
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [loadingCart, setLoadingCart] = useState(true);
+  const [cartItems, setCartItems] = useState<Array<CartItem & Record<string, any>>>([]);
+  const [loadingCart, setLoadingCart] = useState(stateItems.length === 0);
   const navigate = useNavigate();
+
+  const activeItems = stateItems.length > 0 ? stateItems : cartItems;
+  const computedSubtotal = activeItems.reduce((sum, item) => {
+    const qty = Number(item?.quantity ?? 1) || 1;
+    const lineTotal =
+      item?.subtotal ??
+      item?.totalPrice ??
+      (Number(
+        item?.unitPrice ??
+          item?.price ??
+          item?.book?.price ??
+          item?.sellPrice ??
+          0,
+      ) ||
+        0) *
+        qty;
+    return sum + Number(lineTotal || 0);
+  }, 0);
+  const summarySubtotal =
+    typeof locationState?.subtotal === "number" && stateItems.length > 0
+      ? locationState.subtotal
+      : computedSubtotal;
+  const summaryDiscount =
+    typeof locationState?.discountAmount === "number"
+      ? Math.max(0, locationState.discountAmount)
+      : 0;
+  const summaryShipping =
+    activeItems.length > 0
+      ? (locationState?.shippingFee ?? DEFAULT_SHIPPING_FEE)
+      : 0;
+  const summaryTotal =
+    Math.max(0, summarySubtotal - summaryDiscount) + summaryShipping;
+  const appliedVoucherCode = (locationState?.voucher ?? "").trim();
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -50,20 +107,12 @@ export default function Checkout() {
       return;
     }
 
-    if (!cartItems.length) {
-      toast.error("Giỏ hàng trống.");
+    if (!activeItems.length) {
+      toast.error("Không có sản phẩm nào để đặt hàng.");
       return;
     }
 
-    const selectedCheckoutItems =
-      (location.state as { items?: CartItem[] } | undefined)?.items ??
-      cartItems;
-
-    console.log("location.state:", location.state);
-    console.log(
-      "selectedCheckoutItems from state/cart:",
-      selectedCheckoutItems,
-    );
+    const selectedCheckoutItems = activeItems;
 
     const normalizedItems = selectedCheckoutItems
       .map((item: any) => {
@@ -147,15 +196,14 @@ export default function Checkout() {
         ...(finalAddressId != null ? { addressId: finalAddressId } : {}),
         ...(address ? { address } : {}),
         paymentMethod: paymentMethod,
-        voucherCode: location.state?.voucher ?? "",
-        shippingFee: 30000,
+        voucherCode: appliedVoucherCode,
+        shippingFee: DEFAULT_SHIPPING_FEE,
         items: normalizedItems,
         orderItems: normalizedItems,
         bookItems: normalizedItems,
         books: normalizedItems,
       };
 
-      console.log("Creating order with items:", normalizedItems);
       const response = await createOrder(orderPayload);
       const orderResData = response.data as {
         orderId?: string | number;
@@ -186,14 +234,7 @@ export default function Checkout() {
         null;
 
       if (totalPrice == null) {
-        totalPrice = cartItems.reduce((s, it: any) => {
-          const price =
-            Number(
-              it?.price ?? it?.unitPrice ?? it?.sellPrice ?? it?.amount ?? 0,
-            ) || 0;
-          const qty = Number(it?.quantity ?? 1) || 1;
-          return s + price * qty;
-        }, 0);
+        totalPrice = summaryTotal;
       }
 
       toast.success("Tạo đơn hàng thành công.");
@@ -294,6 +335,11 @@ export default function Checkout() {
       }
     }
 
+    if (stateItems.length > 0) {
+      setLoadingCart(false);
+      return;
+    }
+
     const loadCart = async () => {
       setLoadingCart(true);
       try {
@@ -318,13 +364,14 @@ export default function Checkout() {
   }, []);
 
   return (
-    <div className="max-w-[720px] mx-auto px-4 md:px-10 py-10">
-      <h1 className="font-serif text-3xl font-bold text-primary mb-6">
+    <div className="max-w-[1080px] mx-auto px-4 md:px-10 py-10">
+      <h1 className="font-serif text-2xl sm:text-3xl font-bold text-primary mb-6">
         Thanh toán
       </h1>
+      <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.9fr] gap-6 items-start">
       <form
         onSubmit={handleSubmit}
-        className="space-y-6 bg-surface rounded-xl border border-outline-variant p-5 sm:p-6 shadow-sm"
+        className="space-y-5 bg-surface rounded-xl border border-outline-variant p-5 sm:p-6 shadow-sm"
       >
         <div>
           <label className="block text-sm font-semibold text-on-surface mb-2">
@@ -411,13 +458,101 @@ export default function Checkout() {
           </button>
           <button
             type="submit"
-            disabled={submitting || loadingCart || !cartItems.length}
-            className="flex-1 rounded-3xl bg-primary text-on-primary py-4 font-bold hover:bg-primary-container transition disabled:opacity-60"
+            disabled={
+              submitting ||
+              (stateItems.length === 0 && loadingCart) ||
+              !activeItems.length
+            }
+            className="flex-1 rounded-3xl bg-primary text-on-primary py-3.5 text-sm font-bold hover:bg-primary-container transition disabled:opacity-60"
           >
             {submitting ? "Đang xử lý..." : "Xác nhận đơn hàng"}
           </button>
         </div>
       </form>
+
+      <aside className="rounded-xl border border-outline-variant bg-surface p-5 sm:p-6 shadow-sm space-y-4 lg:sticky lg:top-24">
+        <h2 className="font-serif text-xl font-bold text-primary">
+          Tóm tắt đơn hàng
+        </h2>
+
+        {loadingCart && stateItems.length === 0 ? (
+          <div className="space-y-3">
+            <div className="h-12 rounded-xl bg-surface-container-high animate-pulse" />
+            <div className="h-12 rounded-xl bg-surface-container-high animate-pulse" />
+          </div>
+        ) : activeItems.length === 0 ? (
+          <p className="text-sm text-on-surface-variant">
+            Chưa có sản phẩm nào trong đơn hàng.
+          </p>
+        ) : (
+          <>
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+              {activeItems.map((item, idx) => {
+                const title =
+                  item?.title ?? item?.book?.title ?? `Sách #${item?.bookId ?? idx + 1}`;
+                const qty = Number(item?.quantity ?? 1) || 1;
+                const lineTotal =
+                  item?.subtotal ??
+                  item?.totalPrice ??
+                  (Number(item?.unitPrice ?? item?.price ?? item?.book?.price ?? 0) ||
+                    0) *
+                    qty;
+                return (
+                  <div
+                    key={String(item?.itemId ?? item?.id ?? item?.bookId ?? idx)}
+                    className="flex items-start justify-between gap-3 text-sm border-b border-outline-variant/25 pb-2.5 last:border-b-0 last:pb-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-on-surface line-clamp-2">
+                        {title}
+                      </p>
+                      <p className="text-xs text-on-surface-variant mt-0.5">
+                        Số lượng: {qty}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-semibold text-on-surface">
+                      {Number(lineTotal).toLocaleString("vi-VN")}đ
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="border-t border-outline-variant/40 pt-4 space-y-2 text-sm">
+              <div className="flex justify-between text-on-surface-variant">
+                <span>Tạm tính</span>
+                <span>{summarySubtotal.toLocaleString("vi-VN")}đ</span>
+              </div>
+              <div className="flex justify-between text-on-surface-variant">
+                <span>
+                  Giảm giá
+                  {appliedVoucherCode ? (
+                    <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">
+                      {appliedVoucherCode}
+                    </span>
+                  ) : null}
+                </span>
+                <span className={summaryDiscount > 0 ? "text-emerald-700 font-medium" : ""}>
+                  {summaryDiscount > 0
+                    ? `-${summaryDiscount.toLocaleString("vi-VN")}đ`
+                    : "0đ"}
+                </span>
+              </div>
+              <div className="flex justify-between text-on-surface-variant">
+                <span>Phí vận chuyển</span>
+                <span>{summaryShipping.toLocaleString("vi-VN")}đ</span>
+              </div>
+              <div className="flex justify-between border-t border-outline-variant/40 pt-3 text-base font-bold text-on-surface">
+                <span>Tổng thanh toán</span>
+                <span className="text-primary">
+                  {summaryTotal.toLocaleString("vi-VN")}đ
+                </span>
+              </div>
+            </div>
+          </>
+        )}
+      </aside>
+      </div>
     </div>
   );
 }

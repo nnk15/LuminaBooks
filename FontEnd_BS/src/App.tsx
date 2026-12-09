@@ -13,6 +13,8 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import UserProtectedRoute from "./components/UserProtectedRoute";
 import { ProtectedRoute, RedirectIfAdmin } from "./components/ProtectedRoute";
+import ErrorBoundary from "./components/ErrorBoundary";
+import ScrollToTop from "./components/ScrollToTop";
 
 const Cart = lazy(() => import("./pages/Cart"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
@@ -24,6 +26,7 @@ const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
 const Contact = lazy(() => import("./pages/Contact"));
 const AboutUs = lazy(() => import("./pages/AboutUs"));
 const TopTrending = lazy(() => import("./pages/TopTrending"));
+const InfoPage = lazy(() => import("./pages/InfoPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const AdminLayout = lazy(() =>
@@ -83,9 +86,11 @@ function RouteLoader() {
 
 export default function App() {
   return (
-    <Router>
-      <Suspense fallback={<RouteLoader />}>
-        <Routes>
+    <ErrorBoundary>
+      <Router>
+        <ScrollToTop />
+        <Suspense fallback={<RouteLoader />}>
+          <Routes>
           <Route
             path="/"
             element={
@@ -135,6 +140,11 @@ export default function App() {
             <Route path="about" element={<AboutUs />} />
             <Route path="top-trending" element={<TopTrending />} />
             <Route path="contact" element={<Contact />} />
+            <Route path="faq" element={<InfoPage topic="faq" />} />
+            <Route path="shipping" element={<InfoPage topic="shipping" />} />
+            <Route path="returns" element={<InfoPage topic="returns" />} />
+            <Route path="privacy" element={<InfoPage topic="privacy" />} />
+            <Route path="terms" element={<InfoPage topic="terms" />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
             <Route path="*" element={<NotFound />} />
@@ -157,8 +167,9 @@ export default function App() {
               <Route path="reviews" element={<ReviewManagement />} />
             </Route>
           </Route>
-        </Routes>
-      </Suspense>
-    </Router>
+          </Routes>
+        </Suspense>
+      </Router>
+    </ErrorBoundary>
   );
 }
