@@ -72,8 +72,8 @@ public class GeminiApiClient {
         body.put("input", userInput);
         body.put("store", true);
         body.put("generation_config", Map.of(
-                "temperature", 0.4,
-                "max_output_tokens", 1024
+                "temperature", 0.7,
+                "max_output_tokens", 1500
         ));
         if (previousInteractionId != null && !previousInteractionId.isBlank()) {
             body.put("previous_interaction_id", previousInteractionId.trim());

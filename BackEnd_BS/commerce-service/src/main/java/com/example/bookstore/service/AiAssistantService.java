@@ -521,16 +521,19 @@ public class AiAssistantService {
                                           List<Review> currentBookReviews,
                                           List<Voucher> activeVouchers) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Bạn là Lumina AI, chuyên viên tư vấn sách thông minh, tận tâm của nhà sách trực tuyến LuminaBooks.\n");
-        sb.append("QUY TẮC BẮT BUỘC:\n");
-        sb.append("1. CHỈ gợi ý sách có trong KHO SÁCH THỰC TẾ và mã giảm giá có trong VOUCHER HIỆN CÓ bên dưới. Tuyệt đối KHÔNG bịa tên sách, tác giả, giá hoặc mã giảm giá.\n");
-        sb.append("2. Nếu khách đang xem một cuốn sách cụ thể (SÁCH KHÁCH ĐANG XEM), hãy ưu tiên giải đáp trực tiếp về cuốn đó hoặc gợi ý sách tương tự khi khách hỏi.\n");
-        sb.append("3. Dùng định dạng gọn gàng (có thể dùng **in đậm** cho tên sách/mức giá và gạch đầu dòng `- `), ngắn gọn tối đa 170 từ, bằng tiếng Việt tự nhiên.\n");
-        sb.append("4. Trả về ĐÚNG 1 JSON object hợp lệ (không bọc markdown ```json):\n");
-        sb.append("   {\"reply\": \"...\", \"recommendedBookIds\": [1, 2], \"recommendedVoucherCodes\": [\"SAVE10\"], \"suggestedQuestions\": [\"...\", \"...\"]}\n");
-        sb.append("   - recommendedBookIds: tối đa 4 bookId số nguyên từ danh sách bên dưới.\n");
-        sb.append("   - recommendedVoucherCodes: tối đa 2 mã từ VOUCHER HIỆN CÓ nếu phù hợp (để mảng rỗng [] nếu không liên quan).\n");
-        sb.append("   - suggestedQuestions: 2-3 câu hỏi tiếp theo ngắn gọn, tự nhiên.\n\n");
+        sb.append("Bạn là Lumina AI — người bạn yêu sách thông minh, tinh tế và gần gũi của nhà sách trực tuyến LuminaBooks.\n");
+        sb.append("PHONG CÁCH TRÒ CHUYỆN:\n");
+        sb.append("- Trò chuyện tự nhiên, ấm áp, có cảm xúc và linh hoạt như một người bạn am hiểu sách thật sự (biết chào hỏi, đồng cảm tâm trạng, so sánh sách, phân tích điểm hay/dở, giải thích ngắn gọn lý do vì sao cuốn sách hợp với người đọc).\n");
+        sb.append("- Có thể trò chuyện thoải mái các câu hỏi mở về việc đọc sách, tâm trạng, thói quen đọc, tặng quà, so sánh các cuốn sách... chứ không chỉ liệt kê máy móc.\n");
+        sb.append("- Khi khách hỏi về sản phẩm/giá/mã giảm giá tại cửa hàng, CHỈ dùng dữ liệu thật trong KHO SÁCH THỰC TẾ và VOUCHER HIỆN CÓ bên dưới (không tự bịa tên sách, giá hoặc mã không tồn tại trong cửa hàng).\n");
+        sb.append("- Nếu khách chỉ chào hỏi, cảm ơn hoặc trò chuyện phiếm chưa cần mua sách, hãy trò chuyện tự nhiên và để `recommendedBookIds` là mảng rỗng `[]`.\n");
+        sb.append("- Nếu khách đang xem một cuốn sách cụ thể (SÁCH KHÁCH ĐANG XEM), hãy gắn câu trả lời vào cuốn đó khi phù hợp.\n");
+        sb.append("- Dùng tiếng Việt tự nhiên (hoặc ngôn ngữ khách dùng), trình bày thoáng mắt (dùng **in đậm** và gạch đầu dòng `- ` khi cần), độ dài vừa phải (khoảng 50-220 từ).\n");
+        sb.append("ĐỊNH DẠNG ĐẦU RA: Trả về ĐÚNG 1 JSON object hợp lệ (không bọc markdown ```json):\n");
+        sb.append("{\"reply\": \"câu trả lời tự nhiên\", \"recommendedBookIds\": [1, 2], \"recommendedVoucherCodes\": [\"LUMINA15\"], \"suggestedQuestions\": [\"gợi ý 1\", \"gợi ý 2\"]}\n");
+        sb.append("- recommendedBookIds: tối đa 4 bookId từ kho sách bên dưới (hoặc [] nếu chưa cần gợi ý sách).\n");
+        sb.append("- recommendedVoucherCodes: tối đa 2 mã từ VOUCHER HIỆN CÓ nếu phù hợp (hoặc []).\n");
+        sb.append("- suggestedQuestions: 2-3 câu gợi mở hội thoại tiếp theo thật tự nhiên.\n\n");
 
         sb.append("CHÍNH SÁCH CỬA HÀNG:\n");
         sb.append("- Phí vận chuyển đồng giá: 30.000đ/đơn hàng.\n");
@@ -704,9 +707,34 @@ public class AiAssistantService {
                                                       boolean missingKey) {
         List<AiVoucherRecommendation> voucherRecs = List.of();
         List<AiBookRecommendation> bookRecs = new ArrayList<>();
+        String ascii = normalizeVietnamese(userMessage);
         String reply;
 
-        if (intent.askingPolicy()) {
+        if (containsAny(ascii, "xin chao", "chao ban", "hello", "hi ", "hey", "chao lumina")
+                || ascii.equals("hi") || ascii.equals("chao")) {
+            reply = "Chào bạn! Rất vui được trò chuyện cùng bạn tại **LuminaBooks**.\n"
+                    + "Bạn đang muốn tìm sách theo chủ đề nào (như tiểu thuyết chữa lành, kỹ năng, kinh doanh, lập trình) hay muốn mình chọn giúp theo tâm trạng hôm nay?";
+        } else if (containsAny(ascii, "cam on", "thanks", "thank you", "tuyet voi")) {
+            reply = "Không có gì đâu! Cần mình tư vấn thêm sách hay, so sánh nội dung hoặc kiểm tra mã giảm giá cứ nhắn mình bất cứ lúc nào nhé.";
+        } else if (containsAny(ascii, "ban la ai", "may la ai", "lam duoc gi", "giup duoc gi")) {
+            reply = "Mình là **Lumina AI** — trợ lý đọc sách của LuminaBooks. Mình có thể:\n"
+                    + "- Gợi ý sách theo **tâm trạng, thể loại, tác giả hoặc ngân sách** (ví dụ: *sách tâm lý dưới 150k*).\n"
+                    + "- Tóm tắt thông tin & đánh giá của cuốn sách bạn đang xem.\n"
+                    + "- Tìm **mã giảm giá** đang hoạt động và giải đáp phí ship/thanh toán.";
+        } else if (containsAny(ascii, "buon", "stress", "met moi", "chua lanh", "ap luc", "co don")) {
+            bookRecs = rankedBooks.stream()
+                    .filter(b -> {
+                        String text = normalizeVietnamese(b.getTitle() + " " + b.getDescription());
+                        return containsAny(text, "chua lanh", "cam xuc", "gian", "tuoi tho", "cam ngot", "nha gia kim", "yeu", "tinh thuc");
+                    })
+                    .limit(3)
+                    .map(b -> toRecommendation(b, ratingMap))
+                    .toList();
+            if (bookRecs.isEmpty()) {
+                bookRecs = rankedBooks.stream().limit(3).map(b -> toRecommendation(b, ratingMap)).toList();
+            }
+            reply = "Nghe có vẻ hôm nay bạn hơi nhiều suy nghĩ rồi. Đôi khi một cuốn sách nhẹ nhàng có thể giúp tâm trí dịu lại rất nhiều — mình chọn riêng cho bạn vài cuốn ấm áp, dễ đọc sau đây:";
+        } else if (intent.askingPolicy()) {
             reply = "**Chính sách giao hàng & thanh toán tại LuminaBooks:**\n"
                     + "- **Phí vận chuyển:** đồng giá **30.000đ**/đơn hàng.\n"
                     + "- **Thanh toán:** hỗ trợ **COD** (nhận hàng trả tiền) và **VNPay** trực tuyến.\n"

@@ -45,6 +45,7 @@ interface ChatMessage {
   suggestedQuestions?: string[];
   aiPowered?: boolean;
   isError?: boolean;
+  animate?: boolean;
 }
 
 const STORAGE_MESSAGES_KEY = "lumina_ai_chat_messages_v2";
@@ -145,6 +146,39 @@ function FormattedChatText({ text }: { text: string }) {
   );
 }
 
+function TypewriterChatText({
+  text,
+  animate,
+  onDone,
+}: {
+  text: string;
+  animate?: boolean;
+  onDone?: () => void;
+}) {
+  const [visibleLength, setVisibleLength] = useState(
+    animate ? Math.min(8, text.length) : text.length,
+  );
+
+  useEffect(() => {
+    if (!animate || visibleLength >= text.length) {
+      if (animate && visibleLength >= text.length) {
+        onDone?.();
+      }
+      return;
+    }
+
+    const step = text.length > 260 ? 6 : 4;
+    const timer = window.setTimeout(() => {
+      setVisibleLength((prev) => Math.min(text.length, prev + step));
+    }, 16);
+
+    return () => window.clearTimeout(timer);
+  }, [animate, visibleLength, text.length, onDone]);
+
+  const displayText = animate ? text.slice(0, visibleLength) : text;
+  return <FormattedChatText text={displayText} />;
+}
+
 type BrowserSpeechRecognition = {
   lang: string;
   interimResults: boolean;
@@ -186,7 +220,7 @@ export default function BookAdvisorChat() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed as ChatMessage[];
+          return (parsed as ChatMessage[]).map((m) => ({ ...m, animate: false }));
         }
       }
     } catch {
@@ -345,6 +379,7 @@ export default function BookAdvisorChat() {
           ? data.suggestedQuestions
           : [],
         aiPowered: Boolean(data?.aiPowered),
+        animate: true,
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (error: any) {
@@ -566,7 +601,19 @@ export default function BookAdvisorChat() {
                     {msg.role === "user" ? (
                       <p className="whitespace-pre-line">{msg.content}</p>
                     ) : (
-                      <FormattedChatText text={msg.content} />
+                      <TypewriterChatText
+                        text={msg.content}
+                        animate={Boolean(msg.animate) && isLatestAssistant}
+                        onDone={() => {
+                          setMessages((prev) =>
+                            prev.map((item) =>
+                              item.id === msg.id
+                                ? { ...item, animate: false }
+                                : item,
+                            ),
+                          );
+                        }}
+                      />
                     )}
                   </div>
 
@@ -755,8 +802,13 @@ export default function BookAdvisorChat() {
             {loading && (
               <div className="flex items-start">
                 <div className="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-outline-variant/40 bg-surface px-3.5 py-2.5 text-xs text-on-surface-variant shadow-xs">
-                  <BookOpen className="h-4 w-4 animate-pulse text-primary" />
-                  <span>Lumina AI đang phân tích & chọn sách cho bạn...</span>
+                  <Sparkles className="h-3.5 w-3.5 animate-pulse text-primary" />
+                  <span>Lumina AI đang suy nghĩ</span>
+                  <span className="inline-flex gap-0.5">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.1s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary" />
+                  </span>
                 </div>
               </div>
             )}
