@@ -75,11 +75,10 @@ export function BannerManagement() {
   };
 
   useEffect(() => {
-    fetchBanners(0, search);
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => fetchBanners(0, search), 350);
+    const timer = window.setTimeout(
+      () => fetchBanners(0, search),
+      search ? 350 : 0,
+    );
     return () => window.clearTimeout(timer);
   }, [search]);
 

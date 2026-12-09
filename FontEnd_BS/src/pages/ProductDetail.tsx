@@ -239,9 +239,14 @@ export default function ProductDetail() {
         averageRating: Number(stats.averageRating ?? 0) || 0,
         totalReviews: Number(stats.totalReviews ?? 0) || 0,
       });
-      setProductReviews(
-        Array.isArray(reviewsResponse.data) ? reviewsResponse.data : [],
-      );
+      const reviewsPayload = reviewsResponse.data as
+        | ReviewItem[]
+        | { content?: ReviewItem[]; data?: ReviewItem[] }
+        | undefined;
+      const resolvedReviews = Array.isArray(reviewsPayload)
+        ? reviewsPayload
+        : (reviewsPayload?.content ?? reviewsPayload?.data ?? []);
+      setProductReviews(Array.isArray(resolvedReviews) ? resolvedReviews : []);
     } catch (error) {
       console.error("Failed to load review data", error);
       setReviewStats({ averageRating: 0, totalReviews: 0 });
@@ -816,7 +821,12 @@ export default function ProductDetail() {
             onClick={() => setActiveTab("reviews")}
             className={`px-6 py-4 font-bold whitespace-nowrap transition-colors relative ${activeTab === "reviews" ? "text-primary" : "text-on-surface-variant hover:text-primary"}`}
           >
-            Đánh giá ({book.reviewCount ?? 0})
+            Đánh giá (
+            {reviewStats.totalReviews ||
+              productReviews.length ||
+              book.reviewCount ||
+              0}
+            )
             {activeTab === "reviews" && (
               <div className="absolute bottom-0 left-0 w-full h-0.5 bg-primary"></div>
             )}

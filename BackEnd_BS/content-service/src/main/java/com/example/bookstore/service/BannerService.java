@@ -28,8 +28,15 @@ public class BannerService {
 
     @Transactional
     public Page<BannerResponse> getAllBanners(Pageable pageable) {
-        return bannerRepository.findAllActive(pageable)
-                .map(this::toBannerResponse);
+        return getAllBanners(pageable, false);
+    }
+
+    @Transactional
+    public Page<BannerResponse> getAllBanners(Pageable pageable, boolean includeInactive) {
+        Page<Banner> banners = includeInactive
+                ? bannerRepository.findAllActive(pageable)
+                : bannerRepository.findAllPublished(pageable);
+        return banners.map(this::toBannerResponse);
     }
 
     @Transactional

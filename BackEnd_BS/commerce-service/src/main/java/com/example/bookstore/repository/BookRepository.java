@@ -38,7 +38,7 @@ public class BookRepository extends JpaStore<Book> {
     }
 
     public Optional<Book> findByBookId(Long bookId) {
-        return first("from Book e where e.bookId = :bookId", Map.of("bookId", bookId));
+        return first("from Book e where e.bookId = :bookId and e.status <> 'DELETED'", Map.of("bookId", bookId));
     }
 
     public java.util.List<Book> findActiveCatalogBooks(int limit) {

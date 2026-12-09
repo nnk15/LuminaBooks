@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
-  Search,
   ShoppingCart,
   User,
   Heart,
   Menu,
+  X,
   LogOut,
   UserCircle2,
 } from "lucide-react";
@@ -18,6 +18,7 @@ export default function Header() {
   const { user, isAuthenticated, logout } = useAuth();
   const { cartCount, clearCartCount } = useCart();
   const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const updateScrollState = () => setIsScrolled(window.scrollY > 0);
@@ -42,8 +43,18 @@ export default function Header() {
     >
       <div className="max-w-[1280px] mx-auto px-4 md:px-10 min-h-16 md:min-h-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-0">
         <div className="flex shrink-0 items-center gap-2 lg:gap-4">
-          <button className="md:hidden p-2 -ml-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-full transition-colors">
-            <Menu className="w-6 h-6" />
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu điều hướng"}
+            aria-expanded={mobileMenuOpen}
+            className="md:hidden p-2 -ml-2 text-on-surface-variant hover:bg-surface-variant/50 rounded-full transition-colors"
+          >
+            {mobileMenuOpen ? (
+              <X className="w-6 h-6" />
+            ) : (
+              <Menu className="w-6 h-6" />
+            )}
           </button>
           <Link
             to="/"
@@ -146,6 +157,36 @@ export default function Header() {
           )}
         </div>
       </div>
+
+      {mobileMenuOpen && (
+        <nav
+          aria-label="Điều hướng di động"
+          className="md:hidden border-t border-outline-variant/60 bg-background px-4 py-3 flex flex-col gap-1 font-medium"
+        >
+          {[
+            { to: "/", label: "Trang chủ" },
+            { to: "/products", label: "Sản phẩm" },
+            { to: "/about", label: "Về chúng tôi" },
+            { to: "/top-trending", label: "BXH Bán Chạy" },
+            { to: "/contact", label: "Liên hệ" },
+          ].map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                  isActive
+                    ? "bg-primary/10 text-primary font-semibold"
+                    : "text-on-surface-variant hover:bg-surface-variant/40 hover:text-primary"
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

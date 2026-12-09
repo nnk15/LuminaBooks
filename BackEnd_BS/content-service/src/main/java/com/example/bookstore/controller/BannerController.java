@@ -11,6 +11,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.RestResponse;
@@ -35,10 +36,12 @@ public class BannerController {
 
     @GET
     public RestResponse<Page<BannerResponse>> getAllBanners(
-            @Context UriInfo uri
+            @Context UriInfo uri,
+            @Context SecurityContext security
     ) {
         Pageable pageable = Paging.from(uri, 20);
-        return RestResponse.ok(bannerService.getAllBanners(pageable));
+        boolean isAdmin = security != null && security.isUserInRole("ADMIN");
+        return RestResponse.ok(bannerService.getAllBanners(pageable, isAdmin));
     }
 
     @POST

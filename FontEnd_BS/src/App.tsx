@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -5,108 +6,159 @@ import {
   Navigate,
 } from "react-router-dom";
 import Layout from "./components/layout/Layout";
-import { Layout as AdminLayout } from "./components/admin/Layout";
 import Home from "./pages/Home";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
-import Cart from "./pages/Cart";
-import Wishlist from "./pages/Wishlist";
-import Checkout from "./pages/Checkout";
-import UserProfile from "./pages/UserProfile";
-import PaymentReturn from "./pages/PaymentReturn";
-import VnPayReturn from "./pages/VnPayReturn";
-import PaymentSuccess from "./pages/PaymentSuccess";
-import Contact from "./pages/Contact";
-import AboutUs from "./pages/AboutUs";
-import TopTrending from "./pages/TopTrending";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import UserProtectedRoute from "./components/UserProtectedRoute";
 import { ProtectedRoute, RedirectIfAdmin } from "./components/ProtectedRoute";
-import { Dashboard } from "./pages/admin/Dashboard";
-import { BookManagement } from "./pages/admin/BookManagement";
-import { OrderManagement } from "./pages/admin/OrderManagement";
-import { CustomerManagement } from "./pages/admin/CustomerManagement";
-import { VoucherManagement } from "./pages/admin/VoucherManagement";
-import { AttributeManagement } from "./pages/admin/AttributeManagement";
-import { ContactManagement } from "./pages/admin/ContactManagement";
-import { BannerManagement } from "./pages/admin/BannerManagement";
-import { ReviewManagement } from "./pages/admin/ReviewManagement";
+
+const Cart = lazy(() => import("./pages/Cart"));
+const Wishlist = lazy(() => import("./pages/Wishlist"));
+const Checkout = lazy(() => import("./pages/Checkout"));
+const UserProfile = lazy(() => import("./pages/UserProfile"));
+const PaymentReturn = lazy(() => import("./pages/PaymentReturn"));
+const VnPayReturn = lazy(() => import("./pages/VnPayReturn"));
+const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
+const Contact = lazy(() => import("./pages/Contact"));
+const AboutUs = lazy(() => import("./pages/AboutUs"));
+const TopTrending = lazy(() => import("./pages/TopTrending"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const AdminLayout = lazy(() =>
+  import("./components/admin/Layout").then((m) => ({ default: m.Layout })),
+);
+const Dashboard = lazy(() =>
+  import("./pages/admin/Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const BookManagement = lazy(() =>
+  import("./pages/admin/BookManagement").then((m) => ({
+    default: m.BookManagement,
+  })),
+);
+const OrderManagement = lazy(() =>
+  import("./pages/admin/OrderManagement").then((m) => ({
+    default: m.OrderManagement,
+  })),
+);
+const CustomerManagement = lazy(() =>
+  import("./pages/admin/CustomerManagement").then((m) => ({
+    default: m.CustomerManagement,
+  })),
+);
+const VoucherManagement = lazy(() =>
+  import("./pages/admin/VoucherManagement").then((m) => ({
+    default: m.VoucherManagement,
+  })),
+);
+const AttributeManagement = lazy(() =>
+  import("./pages/admin/AttributeManagement").then((m) => ({
+    default: m.AttributeManagement,
+  })),
+);
+const ContactManagement = lazy(() =>
+  import("./pages/admin/ContactManagement").then((m) => ({
+    default: m.ContactManagement,
+  })),
+);
+const BannerManagement = lazy(() =>
+  import("./pages/admin/BannerManagement").then((m) => ({
+    default: m.BannerManagement,
+  })),
+);
+const ReviewManagement = lazy(() =>
+  import("./pages/admin/ReviewManagement").then((m) => ({
+    default: m.ReviewManagement,
+  })),
+);
+
+function RouteLoader() {
+  return (
+    <div className="min-h-[40vh] flex items-center justify-center">
+      <div className="h-10 w-10 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <Router>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <RedirectIfAdmin>
-              <Layout />
-            </RedirectIfAdmin>
-          }
-        >
-          <Route index element={<Home />} />
-          <Route path="products" element={<Products />} />
-          <Route path="products/:id" element={<ProductDetail />} />
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
           <Route
-            path="cart"
+            path="/"
             element={
-              <UserProtectedRoute>
-                <Cart />
-              </UserProtectedRoute>
+              <RedirectIfAdmin>
+                <Layout />
+              </RedirectIfAdmin>
             }
-          />
-          <Route
-            path="wishlist"
-            element={
-              <UserProtectedRoute>
-                <Wishlist />
-              </UserProtectedRoute>
-            }
-          />
-          <Route
-            path="checkout"
-            element={
-              <UserProtectedRoute>
-                <Checkout />
-              </UserProtectedRoute>
-            }
-          />
-          <Route
-            path="profile"
-            element={
-              <UserProtectedRoute>
-                <UserProfile />
-              </UserProtectedRoute>
-            }
-          />
-          <Route path="payment-return" element={<PaymentReturn />} />
-          <Route path="vnpay-return" element={<VnPayReturn />} />
-          <Route path="payment-success" element={<PaymentSuccess />} />
-          <Route path="about" element={<AboutUs />} />
-          <Route path="top-trending" element={<TopTrending />} />
-          <Route path="contact" element={<Contact />} />
-          <Route path="login" element={<Login />} />
-          <Route path="register" element={<Register />} />
-        </Route>
-
-        <Route element={<ProtectedRoute allowedRole="ADMIN" />}>
-          <Route path="admin" element={<AdminLayout />}>
-            <Route index element={<Navigate to="/admin/dashboard" replace />} />
-            <Route path="dashboard" element={<Dashboard />} />
-            <Route path="books" element={<BookManagement />} />
-            <Route path="orders" element={<OrderManagement />} />
-            <Route path="customers" element={<CustomerManagement />} />
-            <Route path="vouchers" element={<VoucherManagement />} />
-            <Route path="attributes" element={<AttributeManagement />} />
-            <Route path="contact" element={<ContactManagement />} />
-            <Route path="banners" element={<BannerManagement />} />
-            <Route path="reviews" element={<ReviewManagement />} />
+          >
+            <Route index element={<Home />} />
+            <Route path="products" element={<Products />} />
+            <Route path="products/:id" element={<ProductDetail />} />
+            <Route
+              path="cart"
+              element={
+                <UserProtectedRoute>
+                  <Cart />
+                </UserProtectedRoute>
+              }
+            />
+            <Route
+              path="wishlist"
+              element={
+                <UserProtectedRoute>
+                  <Wishlist />
+                </UserProtectedRoute>
+              }
+            />
+            <Route
+              path="checkout"
+              element={
+                <UserProtectedRoute>
+                  <Checkout />
+                </UserProtectedRoute>
+              }
+            />
+            <Route
+              path="profile"
+              element={
+                <UserProtectedRoute>
+                  <UserProfile />
+                </UserProtectedRoute>
+              }
+            />
+            <Route path="payment-return" element={<PaymentReturn />} />
+            <Route path="vnpay-return" element={<VnPayReturn />} />
+            <Route path="payment-success" element={<PaymentSuccess />} />
+            <Route path="about" element={<AboutUs />} />
+            <Route path="top-trending" element={<TopTrending />} />
+            <Route path="contact" element={<Contact />} />
+            <Route path="login" element={<Login />} />
+            <Route path="register" element={<Register />} />
+            <Route path="*" element={<NotFound />} />
           </Route>
-        </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route element={<ProtectedRoute allowedRole="ADMIN" />}>
+            <Route path="admin" element={<AdminLayout />}>
+              <Route
+                index
+                element={<Navigate to="/admin/dashboard" replace />}
+              />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="books" element={<BookManagement />} />
+              <Route path="orders" element={<OrderManagement />} />
+              <Route path="customers" element={<CustomerManagement />} />
+              <Route path="vouchers" element={<VoucherManagement />} />
+              <Route path="attributes" element={<AttributeManagement />} />
+              <Route path="contact" element={<ContactManagement />} />
+              <Route path="banners" element={<BannerManagement />} />
+              <Route path="reviews" element={<ReviewManagement />} />
+            </Route>
+          </Route>
+        </Routes>
+      </Suspense>
     </Router>
   );
 }

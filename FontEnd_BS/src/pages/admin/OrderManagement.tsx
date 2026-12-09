@@ -142,11 +142,10 @@ export function OrderManagement() {
   };
 
   useEffect(() => {
-    fetchOrders(0, search);
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => fetchOrders(0, search), 400);
+    const timer = window.setTimeout(
+      () => fetchOrders(0, search),
+      search ? 400 : 0,
+    );
     return () => window.clearTimeout(timer);
   }, [search]);
 

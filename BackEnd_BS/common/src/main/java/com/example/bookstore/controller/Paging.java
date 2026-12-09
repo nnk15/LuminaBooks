@@ -8,6 +8,8 @@ import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.core.UriInfo;
 
 public final class Paging {
+    private static final int MAX_PAGE_SIZE = 200;
+
     private Paging() {
     }
 
@@ -21,7 +23,7 @@ public final class Paging {
         int size = number(parameters.getFirst("size"), defaultSize);
         var sorts = parameters.get("sort");
         if (sorts == null || sorts.isEmpty()) {
-            return PageRequest.of(page, Math.min(2000, Math.max(1, size)), fallback);
+            return PageRequest.of(page, Math.min(MAX_PAGE_SIZE, Math.max(1, size)), fallback);
         }
         var orders = new java.util.ArrayList<Sort.Order>();
         for (String sort : sorts) {
@@ -34,7 +36,7 @@ public final class Paging {
                 }
             }
         }
-        return PageRequest.of(page, Math.min(2000, Math.max(1, size)), orders.isEmpty() ? fallback : Sort.by(orders));
+        return PageRequest.of(page, Math.min(MAX_PAGE_SIZE, Math.max(1, size)), orders.isEmpty() ? fallback : Sort.by(orders));
     }
 
     private static int number(String input, int defaultValue) {

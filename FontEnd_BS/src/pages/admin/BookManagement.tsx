@@ -221,14 +221,16 @@ export function BookManagement() {
   };
 
   useEffect(() => {
-    fetchBooks(0, search);
     fetchOptions();
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      fetchBooks(0, search);
-    }, 400);
+    const timer = window.setTimeout(
+      () => {
+        fetchBooks(0, search);
+      },
+      search ? 400 : 0,
+    );
 
     return () => window.clearTimeout(timer);
   }, [search]);

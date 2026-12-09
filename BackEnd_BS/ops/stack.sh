@@ -22,6 +22,10 @@ backup() {
     gzip -t "$snapshot/$domain.sql.gz" "$snapshot/$domain-uploads.tar.gz"
   done
   mv "$snapshot" "$state/backups/${snapshot##*/.partial-}"
+  local retention_days=${BACKUP_RETENTION_DAYS:-14}
+  if [[ "$retention_days" =~ ^[0-9]+$ && "$retention_days" -gt 0 ]]; then
+    find "$state/backups" -mindepth 1 -maxdepth 1 -type d ! -name '.partial-*' -mtime "+$retention_days" -exec rm -rf {} +
+  fi
 }
 
 activate() {

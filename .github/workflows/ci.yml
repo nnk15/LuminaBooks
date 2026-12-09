@@ -1,0 +1,52 @@
+name: LuminaBooks CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lumina-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Quarkus Java 21)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: BackEnd_BS
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: BackEnd_BS/**/pom.xml
+      - name: Build and verify backend tests
+        run: mvn -B verify
+
+  frontend:
+    name: Frontend (React 19 + TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: FontEnd_BS
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: FontEnd_BS/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript typecheck
+        run: npm run lint
+      - name: Production Vite build
+        run: npm run build

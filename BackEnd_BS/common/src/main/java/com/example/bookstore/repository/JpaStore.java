@@ -31,8 +31,16 @@ public abstract class JpaStore<T> {
     }
 
     public List<T> findAllById(Iterable<Long> ids) {
-        return java.util.stream.StreamSupport.stream(ids.spliterator(), false)
-                .distinct().map(this::findById).flatMap(Optional::stream).toList();
+        List<Long> idList = java.util.stream.StreamSupport.stream(ids.spliterator(), false)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (idList.isEmpty()) {
+            return List.of();
+        }
+        String idAttr = em.getMetamodel().entity(type).getId(Long.class).getName();
+        return query("from " + type.getSimpleName() + " e where e." + idAttr + " in :ids",
+                Map.of("ids", idList)).getResultList();
     }
 
     public T save(T entity) {
