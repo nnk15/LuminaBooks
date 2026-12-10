@@ -1,0 +1,141 @@
+name: LuminaBooks CD (Production Deploy)
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: "Docker Compose project name on server"
+        required: true
+        default: "lumina-prod"
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: lumina-cd-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-push:
+    name: Build & Push Docker Images (GHCR)
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set image tag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            TAG="sha-${GITHUB_SHA::12}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push commerce image
+        uses: docker/build-push-action@v6
+        with:
+          context: BackEnd_BS
+          file: BackEnd_BS/Dockerfile
+          build-args: SERVICE=commerce-service
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ steps.meta.outputs.owner }}/lumina-commerce:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push content image
+        uses: docker/build-push-action@v6
+        with:
+          context: BackEnd_BS
+          file: BackEnd_BS/Dockerfile
+          build-args: SERVICE=content-service
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ steps.meta.outputs.owner }}/lumina-content:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: FontEnd_BS
+          file: FontEnd_BS/Dockerfile
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ steps.meta.outputs.owner }}/lumina-web:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to Production Server
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Validate deployment secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [[ -z "$DEPLOY_HOST" || -z "$DEPLOY_USER" || -z "$DEPLOY_SSH_KEY" ]]; then
+            echo "Missing DEPLOY_HOST, DEPLOY_USER, or DEPLOY_SSH_KEY secret." >&2
+            exit 1
+          fi
+
+      - name: Prepare release bundle
+        run: |
+          TAG="${{ needs.build-and-push.outputs.image_tag }}"
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          mkdir -p release_bundle
+          cp BackEnd_BS/compose.yaml release_bundle/
+          cp -r BackEnd_BS/ops release_bundle/ops
+          cat > release_bundle/images.env <<EOF
+          COMMERCE_IMAGE=${REGISTRY}/${OWNER}/lumina-commerce:${TAG}
+          CONTENT_IMAGE=${REGISTRY}/${OWNER}/lumina-content:${TAG}
+          WEB_IMAGE=${REGISTRY}/${OWNER}/lumina-web:${TAG}
+          EOF
+
+      - name: Upload release and run ops/deploy.sh over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_STATE_DIR: ${{ secrets.DEPLOY_STATE_DIR || '/opt/lumina-prod' }}
+          PROJECT_NAME: ${{ inputs.project_name || 'lumina-prod' }}
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > "$RUNNER_TEMP/deploy_key"
+          SSH_OPTS="-i $RUNNER_TEMP/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=accept-new"
+          RELEASE_DIR="${DEPLOY_STATE_DIR}/releases/${IMAGE_TAG}"
+
+          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p '${RELEASE_DIR}'"
+          tar -C release_bundle -czf - . | ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" "tar -C '${RELEASE_DIR}' -xzf -"
+
+          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "echo '${GHCR_TOKEN}' | docker login ${REGISTRY} -u '${GHCR_ACTOR}' --password-stdin && chmod +x '${RELEASE_DIR}'/ops/*.sh && bash '${RELEASE_DIR}/ops/deploy.sh' '${DEPLOY_STATE_DIR}' '${RELEASE_DIR}' '${PROJECT_NAME}'"
