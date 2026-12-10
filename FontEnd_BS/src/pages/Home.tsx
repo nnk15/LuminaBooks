@@ -156,6 +156,10 @@ export default function Home() {
           src={heroBanner.image}
           alt="Banner khuyến mãi"
           className="absolute inset-0 h-full w-full object-cover object-center -z-20"
+          onError={(event) => {
+            event.currentTarget.onerror = null;
+            event.currentTarget.src = DEFAULT_HERO_IMAGE;
+          }}
         />
         <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent -z-10"></div>
         <div className="absolute inset-x-0 bottom-10 w-full md:bottom-auto md:top-[61%]">
