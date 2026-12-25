@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -172,6 +173,48 @@ public class FileUploadService {
         } catch (IOException e) {
             throw new BusinessLogicException("Failed to delete file: " + e.getMessage(), e);
         }
+    }
+
+    public Optional<Path> resolveReadableFile(String category, String fileName) {
+        if (category == null || category.isBlank() || fileName == null || fileName.isBlank()) {
+            return Optional.empty();
+        }
+        String normalizedCategory = category.trim().toLowerCase(Locale.ROOT);
+        if (!ALLOWED_CATEGORIES.contains(normalizedCategory)) {
+            return Optional.empty();
+        }
+        if (fileName.contains("/") || fileName.contains("\\") || fileName.contains("..") || fileName.indexOf('\0') >= 0) {
+            return Optional.empty();
+        }
+        String extension = extractExtensionFromFileName(fileName);
+        if (extension == null || !isAllowedExtension(extension)) {
+            return Optional.empty();
+        }
+        try {
+            Path uploadRoot = resolveUploadRoot();
+            Path categoryPath = resolveContainedPath(uploadRoot, normalizedCategory);
+            Path targetPath = resolveContainedPath(categoryPath, fileName);
+            if (!Files.isRegularFile(targetPath) || Files.isSymbolicLink(targetPath) || !Files.isReadable(targetPath)) {
+                return Optional.empty();
+            }
+            return Optional.of(targetPath);
+        } catch (BusinessLogicException ex) {
+            return Optional.empty();
+        }
+    }
+
+    public String detectMediaType(Path path) {
+        String extension = extractExtensionFromFileName(path.getFileName().toString());
+        if (extension == null) {
+            return "application/octet-stream";
+        }
+        return switch (extension.toLowerCase(Locale.ROOT)) {
+            case "jpg", "jpeg" -> "image/jpeg";
+            case "png" -> "image/png";
+            case "gif" -> "image/gif";
+            case "webp" -> "image/webp";
+            default -> "application/octet-stream";
+        };
     }
 
     private String validateCategory(String category) {

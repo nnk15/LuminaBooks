@@ -3,10 +3,15 @@ import { clearAuthSession, getAuthToken } from "../lib/authStorage";
 import { apiOrigin } from "../lib/utils";
 
 const baseURL = `${apiOrigin}/api`;
+const configuredTimeout = Number(import.meta.env.VITE_API_TIMEOUT_MS);
+const timeout =
+  Number.isFinite(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout
+    : 15000;
 
 const apiClient = axios.create({
   baseURL,
-  timeout: 15000,
+  timeout,
   headers: {
     "Content-Type": "application/json",
   },

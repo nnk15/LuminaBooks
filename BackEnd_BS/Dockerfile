@@ -12,6 +12,8 @@ FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
 RUN mkdir -p /data/uploads && chown -R 10001:10001 /data
 COPY --from=build --chown=10001:10001 /app/ /app/
+COPY --chown=10001:10001 docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod 0555 /app/docker-entrypoint.sh
 USER 10001:10001
 EXPOSE 8080 9000
-ENTRYPOINT ["java", "-jar", "/app/quarkus-run.jar"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

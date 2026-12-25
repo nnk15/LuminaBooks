@@ -67,4 +67,15 @@ class FileUploadServiceTest {
             Files.deleteIfExists(outsideFile);
         }
     }
+
+    @Test
+    void resolveReadableFileReturnsSavedImageAndBlocksTraversal() {
+        String storedPath = fileUploadService.uploadBase64File(VALID_PNG_BASE64, "cover.png", "books");
+        String fileName = storedPath.substring("books/".length());
+
+        assertTrue(fileUploadService.resolveReadableFile("books", fileName).isPresent());
+        assertFalse(fileUploadService.resolveReadableFile("books", "../secret.png").isPresent());
+        assertFalse(fileUploadService.resolveReadableFile("unknown", fileName).isPresent());
+        assertFalse(fileUploadService.resolveReadableFile("books", "evil.sh").isPresent());
+    }
 }

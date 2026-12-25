@@ -29,7 +29,7 @@ import java.util.Arrays;
 public class AdminAuthorizationFilter implements ContainerRequestFilter {
     private static final Logger LOG = Logger.getLogger(AdminAuthorizationFilter.class);
 
-    HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @Context
     ResourceInfo resource;
@@ -37,6 +37,9 @@ public class AdminAuthorizationFilter implements ContainerRequestFilter {
     @Inject
     @ConfigProperty(name = "commerce.url")
     URI commerce;
+
+    @ConfigProperty(name = "commerce.timeout-seconds", defaultValue = "3")
+    int timeoutSeconds = 3;
 
     @Override
     public void filter(ContainerRequestContext request) {
@@ -58,7 +61,7 @@ public class AdminAuthorizationFilter implements ContainerRequestFilter {
         }
 
         var check = HttpRequest.newBuilder(commerce.resolve("/internal/authorization/admin"))
-                .timeout(Duration.ofSeconds(3))
+                .timeout(Duration.ofSeconds(Math.max(1, timeoutSeconds)))
                 .header(HttpHeaders.AUTHORIZATION, authorization)
                 .GET()
                 .build();
