@@ -262,17 +262,6 @@ body {
   transform: scaleX(1);
 }
 
-.customer-theme .customer-header-transparent {
-  --color-primary: #fff8e7;
-  --color-on-surface: #fff8e7;
-  --color-on-surface-variant: rgba(255, 248, 231, 0.9);
-  --color-surface: rgba(255, 248, 231, 0.14);
-  --color-surface-variant: rgba(255, 248, 231, 0.2);
-  --color-outline: rgba(255, 248, 231, 0.55);
-  --color-outline-variant: rgba(255, 248, 231, 0.35);
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
-}
-
 .customer-theme .customer-footer {
   --color-primary: #fff8e7;
   --color-on-surface: #fff8e7;

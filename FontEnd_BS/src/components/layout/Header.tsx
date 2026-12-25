@@ -22,7 +22,6 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isHomePage = pathname === "/";
-  const isTransparentOverHero = isHomePage && !isScrolled && !mobileMenuOpen;
 
   useEffect(() => {
     const updateScrollState = () => setIsScrolled(window.scrollY > 20);
@@ -43,12 +42,10 @@ export default function Header() {
     <header
       className={`${
         isHomePage ? "fixed top-0 inset-x-0" : "sticky top-0"
-      } z-50 border-b text-primary transition-[background-color,border-color,box-shadow,backdrop-filter,color] duration-300 ${
+      } z-50 border-b text-primary transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ${
         isScrolled || mobileMenuOpen
           ? "bg-background/95 backdrop-blur-lg border-outline-variant shadow-sm"
-          : isTransparentOverHero
-            ? "customer-header-transparent bg-transparent border-transparent shadow-none"
-            : "bg-transparent border-transparent shadow-none"
+          : "bg-transparent border-transparent shadow-none"
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-10 min-h-16 md:min-h-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-1.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-0">
@@ -141,7 +138,13 @@ export default function Header() {
             </span>
           </button>
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-1 rounded-lg border border-outline-variant bg-surface px-1 py-1">
+            <div
+              className={`flex items-center gap-1 rounded-lg border px-1 py-1 transition-colors duration-300 ${
+                isScrolled || mobileMenuOpen
+                  ? "border-outline-variant bg-surface"
+                  : "border-primary/20 bg-surface/60 backdrop-blur-sm"
+              }`}
+            >
               <Link
                 to="/profile"
                 aria-label="Tài khoản của tôi"
