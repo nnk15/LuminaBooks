@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   ShoppingCart,
   User,
@@ -15,17 +15,23 @@ import { useCart } from "../../contexts/CartContext";
 
 export default function Header() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
   const { cartCount, clearCartCount } = useCart();
-  const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 0);
+  const [isScrolled, setIsScrolled] = useState(() => window.scrollY > 20);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const isHomePage = pathname === "/";
+  const isTransparentOverHero = isHomePage && !isScrolled && !mobileMenuOpen;
+
   useEffect(() => {
-    const updateScrollState = () => setIsScrolled(window.scrollY > 0);
+    const updateScrollState = () => setIsScrolled(window.scrollY > 20);
+    updateScrollState();
+    setMobileMenuOpen(false);
 
     window.addEventListener("scroll", updateScrollState, { passive: true });
     return () => window.removeEventListener("scroll", updateScrollState);
-  }, []);
+  }, [pathname]);
 
   const handleLogout = () => {
     logout();
@@ -35,10 +41,14 @@ export default function Header() {
 
   return (
     <header
-      className={`sticky top-0 z-50 border-b text-primary transition-[background-color,border-color,box-shadow,backdrop-filter] duration-300 ${
-        isScrolled
+      className={`${
+        isHomePage ? "fixed top-0 inset-x-0" : "sticky top-0"
+      } z-50 border-b text-primary transition-[background-color,border-color,box-shadow,backdrop-filter,color] duration-300 ${
+        isScrolled || mobileMenuOpen
           ? "bg-background/95 backdrop-blur-lg border-outline-variant shadow-sm"
-          : "bg-background border-outline-variant/40 shadow-none"
+          : isTransparentOverHero
+            ? "customer-header-transparent bg-transparent border-transparent shadow-none"
+            : "bg-transparent border-transparent shadow-none"
       }`}
     >
       <div className="max-w-[1440px] mx-auto px-4 md:px-10 min-h-16 md:min-h-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-1.5 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:py-0">

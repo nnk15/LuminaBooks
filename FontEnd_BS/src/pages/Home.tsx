@@ -151,7 +151,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-16 md:gap-24 pb-20 overflow-x-hidden">
       {/* Hero Section */}
-      <section className="relative z-0 w-full h-[calc(100vh-4rem)] md:h-[calc(100vh-5rem)] min-h-[520px] overflow-hidden">
+      <section className="relative z-0 w-full h-screen min-h-[560px] overflow-hidden">
         <img
           src={heroBanner.image}
           alt="Banner khuyến mãi"
@@ -161,7 +161,8 @@ export default function Home() {
             event.currentTarget.src = DEFAULT_HERO_IMAGE;
           }}
         />
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent -z-10"></div>
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/50 via-black/20 to-transparent -z-10"></div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/45 to-transparent -z-10"></div>
         <div className="absolute inset-x-0 bottom-10 w-full md:bottom-auto md:top-[61%]">
           <div className="relative z-10 flex w-full justify-start px-[7%]">
             <Link
