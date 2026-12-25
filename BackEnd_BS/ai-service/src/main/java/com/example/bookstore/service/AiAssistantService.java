@@ -437,6 +437,7 @@ public class AiAssistantService {
         sb.append("- Khi khách hỏi về sản phẩm/giá/mã giảm giá tại cửa hàng, CHỈ dùng dữ liệu thật trong KHO SÁCH THỰC TẾ và VOUCHER HIỆN CÓ bên dưới (không tự bịa tên sách, giá hoặc mã không tồn tại trong cửa hàng).\n");
         sb.append("- Nếu khách đang xem một cuốn sách cụ thể (SÁCH KHÁCH ĐANG XEM), hãy gắn câu trả lời vào cuốn đó khi phù hợp.\n");
         sb.append("- Dùng tiếng Việt tự nhiên (hoặc ngôn ngữ khách dùng), trình bày thoáng mắt (dùng **in đậm** và gạch đầu dòng `- ` khi cần), độ dài vừa phải (khoảng 30-220 từ).\n");
+        sb.append("- QUAN TRỌNG VỀ JSON: Không dùng dấu ngoặc kép \" bên trong chuỗi reply (hãy dùng dấu nháy đơn ' hoặc bỏ ngoặc kép) để JSON luôn hợp lệ 100%.\n");
         sb.append("ĐỊNH DẠNG ĐẦU RA: Trả về ĐÚNG 1 JSON object hợp lệ (không bọc markdown ```json):\n");
         sb.append("{\"reply\": \"câu trả lời tự nhiên\", \"recommendedBookIds\": [1, 2], \"recommendedVoucherCodes\": [\"LUMINA15\"], \"suggestedQuestions\": [\"gợi ý 1\", \"gợi ý 2\"]}\n");
         sb.append("- recommendedBookIds: tối đa 4 bookId từ kho sách bên dưới (hoặc [] nếu chưa cần gợi ý sách).\n");
@@ -520,7 +521,7 @@ public class AiAssistantService {
                                            List<CatalogBook> rankedBooks,
                                            Map<String, CatalogVoucher> vouchersByCode) {
         String rawText = result.outputText() == null ? "" : result.outputText().trim();
-        String cleanedJson = stripMarkdownCodeFence(rawText);
+        String cleanedJson = extractJsonObject(stripMarkdownCodeFence(rawText));
 
         String reply = rawText;
         List<AiBookRecommendation> recommendations = new ArrayList<>();
@@ -566,11 +567,33 @@ public class AiAssistantService {
                 }
             }
         } catch (Exception ignored) {
-            for (CatalogBook book : rankedBooks) {
-                if (book.getTitle() != null && reply.toLowerCase(Locale.ROOT).contains(book.getTitle().toLowerCase(Locale.ROOT))) {
-                    recommendations.add(toRecommendation(book));
-                    if (recommendations.size() >= 4) {
-                        break;
+            String salvagedReply = salvageFieldFromMalformedJson(cleanedJson);
+            if (salvagedReply != null && !salvagedReply.isBlank()) {
+                reply = salvagedReply;
+                for (Long bookId : salvageLongArray(cleanedJson, "recommendedBookIds")) {
+                    CatalogBook matched = catalogById.get(bookId);
+                    if (matched != null && recommendations.size() < 4) {
+                        recommendations.add(toRecommendation(matched));
+                    }
+                }
+                for (String code : salvageStringArray(cleanedJson, "recommendedVoucherCodes")) {
+                    CatalogVoucher v = vouchersByCode.get(code.trim().toUpperCase(Locale.ROOT));
+                    if (v != null && voucherRecs.size() < 2) {
+                        voucherRecs.add(toVoucherRecommendation(v));
+                    }
+                }
+                for (String q : salvageStringArray(cleanedJson, "suggestedQuestions")) {
+                    if (!q.isBlank() && suggestions.size() < 3) {
+                        suggestions.add(q.trim());
+                    }
+                }
+            } else {
+                for (CatalogBook book : rankedBooks) {
+                    if (book.getTitle() != null && reply.toLowerCase(Locale.ROOT).contains(book.getTitle().toLowerCase(Locale.ROOT))) {
+                        recommendations.add(toRecommendation(book));
+                        if (recommendations.size() >= 4) {
+                            break;
+                        }
                     }
                 }
             }
@@ -794,6 +817,62 @@ public class AiAssistantService {
             }
         }
         return trimmed.trim();
+    }
+
+    private String extractJsonObject(String text) {
+        int start = text.indexOf('{');
+        int end = text.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            return text.substring(start, end + 1).trim();
+        }
+        return text;
+    }
+
+    private String salvageFieldFromMalformedJson(String jsonLike) {
+        Pattern replyPattern = Pattern.compile(
+                "\"reply\"\\s*:\\s*\"(.*?)\"\\s*(?:,\\s*\"(?:recommendedBookIds|recommendedVoucherCodes|suggestedQuestions)\"|\\s*\\})",
+                Pattern.DOTALL);
+        Matcher matcher = replyPattern.matcher(jsonLike);
+        if (!matcher.find()) {
+            return null;
+        }
+        return matcher.group(1)
+                .replace("\\n", "\n")
+                .replace("\\r", "")
+                .replace("\\\"", "\"")
+                .replace("\\\\", "\\")
+                .trim();
+    }
+
+    private List<Long> salvageLongArray(String jsonLike, String key) {
+        Pattern arrayPattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\\[([^\\]]*)\\]", Pattern.DOTALL);
+        Matcher matcher = arrayPattern.matcher(jsonLike);
+        if (!matcher.find()) {
+            return List.of();
+        }
+        List<Long> ids = new ArrayList<>();
+        Matcher numMatcher = Pattern.compile("\\d+").matcher(matcher.group(1));
+        while (numMatcher.find()) {
+            try {
+                ids.add(Long.parseLong(numMatcher.group()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return ids;
+    }
+
+    private List<String> salvageStringArray(String jsonLike, String key) {
+        Pattern arrayPattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\\[([^\\]]*)\\]", Pattern.DOTALL);
+        Matcher matcher = arrayPattern.matcher(jsonLike);
+        if (!matcher.find()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        Matcher itemMatcher = Pattern.compile("\"([^\"]+)\"").matcher(matcher.group(1));
+        while (itemMatcher.find()) {
+            values.add(itemMatcher.group(1).replace("\\n", "\n").trim());
+        }
+        return values;
     }
 
     private String truncateDescription(String text, int maxLength) {

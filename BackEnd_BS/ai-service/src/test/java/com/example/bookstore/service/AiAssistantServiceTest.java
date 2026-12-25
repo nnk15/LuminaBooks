@@ -189,4 +189,37 @@ class AiAssistantServiceTest {
         assertFalse(response.isAiPowered());
         assertTrue(response.getRecommendedBooks().isEmpty());
     }
+
+    @Test
+    void chatSalvagesReplyAndSuggestionsWhenGeminiOutputsUnescapedQuotesInJson() {
+        when(commerceCatalogClient.fetchContext(anyList(), isNull(), anyInt()))
+                .thenReturn(CatalogContext.empty());
+        when(geminiApiClient.isConfigured()).thenReturn(true);
+        when(geminiApiClient.createInteraction(anyString(), anyString(), isNull()))
+                .thenReturn(new GeminiApiClient.GeminiInteractionResult(
+                        "int_turn_quotes",
+                        """
+                        {
+                          "reply": "Hì, "tui là tui" chứ ai! Hôm nay tâm trạng bạn thế nào?",
+                          "recommendedBookIds": [],
+                          "recommendedVoucherCodes": [],
+                          "suggestedQuestions": [
+                            "Hôm nay Lumina có gì vui không?",
+                            "Kể nghe một câu chuyện cười đi bạn ơi!"
+                          ]
+                        }
+                        """
+                ));
+
+        AiChatRequest request = new AiChatRequest();
+        request.setMessage("biết tao là ai không");
+
+        AiChatResponse response = aiAssistantService.chat(request, "127.0.0.4");
+
+        assertTrue(response.isAiPowered());
+        assertEquals("Hì, \"tui là tui\" chứ ai! Hôm nay tâm trạng bạn thế nào?", response.getReply());
+        assertTrue(response.getRecommendedBooks().isEmpty());
+        assertEquals(2, response.getSuggestedQuestions().size());
+        assertEquals("Hôm nay Lumina có gì vui không?", response.getSuggestedQuestions().get(0));
+    }
 }
