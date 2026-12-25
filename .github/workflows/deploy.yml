@@ -1,4 +1,4 @@
-name: LuminaBooks CD (Production Deploy)
+name: LuminaBooks CD (Auto Deploy)
 
 on:
   workflow_dispatch:
@@ -6,8 +6,14 @@ on:
       project_name:
         description: "Docker Compose project name on server"
         required: true
-        default: "lumina-prod"
+        default: "lumina"
   push:
+    branches:
+      - main
+    paths:
+      - "BackEnd_BS/**"
+      - "FontEnd_BS/**"
+      - ".github/workflows/deploy.yml"
     tags:
       - "v*.*.*"
 
@@ -97,57 +103,61 @@ jobs:
           cache-to: type=gha,mode=max
 
   deploy:
-    name: Deploy to Production Server
+    name: Deploy to Azure VPS
     needs: build-and-push
     runs-on: ubuntu-latest
-    environment: production
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Validate deployment secrets
+      - name: Check deployment secrets
+        id: check
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           if [[ -z "$DEPLOY_HOST" || -z "$DEPLOY_USER" || -z "$DEPLOY_SSH_KEY" ]]; then
-            echo "Missing DEPLOY_HOST, DEPLOY_USER, or DEPLOY_SSH_KEY secret." >&2
-            exit 1
+            if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" || "${GITHUB_REF}" == refs/tags/* ]]; then
+              echo "Missing DEPLOY_HOST, DEPLOY_USER, or DEPLOY_SSH_KEY secret." >&2
+              exit 1
+            fi
+            echo "Secrets DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY not set yet — skipping SSH deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Prepare release bundle
-        run: |
-          TAG="${{ needs.build-and-push.outputs.image_tag }}"
-          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
-          mkdir -p release_bundle
-          cp BackEnd_BS/compose.yaml release_bundle/
-          cp -r BackEnd_BS/ops release_bundle/ops
-          cat > release_bundle/images.env <<EOF
-          COMMERCE_IMAGE=${REGISTRY}/${OWNER}/lumina-commerce:${TAG}
-          CONTENT_IMAGE=${REGISTRY}/${OWNER}/lumina-content:${TAG}
-          AI_IMAGE=${REGISTRY}/${OWNER}/lumina-ai:${TAG}
-          WEB_IMAGE=${REGISTRY}/${OWNER}/lumina-web:${TAG}
-          EOF
-
-      - name: Upload release and run ops/deploy.sh over SSH
+      - name: Pull new images and update stack over SSH
+        if: steps.check.outputs.ready == 'true'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
-          DEPLOY_STATE_DIR: ${{ secrets.DEPLOY_STATE_DIR || '/opt/lumina-prod' }}
-          PROJECT_NAME: ${{ inputs.project_name || 'lumina-prod' }}
+          DEPLOY_APP_DIR: ${{ secrets.DEPLOY_APP_DIR || 'LuminaBooks' }}
+          PROJECT_NAME: ${{ inputs.project_name || 'lumina' }}
           IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > "$RUNNER_TEMP/deploy_key"
           SSH_OPTS="-i $RUNNER_TEMP/deploy_key -p $DEPLOY_PORT -o StrictHostKeyChecking=accept-new"
-          RELEASE_DIR="${DEPLOY_STATE_DIR}/releases/${IMAGE_TAG}"
+          OWNER_LOWER="${OWNER,,}"
 
-          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" "mkdir -p '${RELEASE_DIR}'"
-          tar -C release_bundle -czf - . | ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" "tar -C '${RELEASE_DIR}' -xzf -"
-
-          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "echo '${GHCR_TOKEN}' | docker login ${REGISTRY} -u '${GHCR_ACTOR}' --password-stdin && chmod +x '${RELEASE_DIR}'/ops/*.sh && bash '${RELEASE_DIR}/ops/deploy.sh' '${DEPLOY_STATE_DIR}' '${RELEASE_DIR}' '${PROJECT_NAME}'"
+          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
+            set -euo pipefail
+            cd ~/"${DEPLOY_APP_DIR}"
+            git fetch origin main
+            git reset --hard origin/main
+            cd BackEnd_BS
+            cat > images.env <<IMAGES
+          COMMERCE_IMAGE=${REGISTRY}/${OWNER_LOWER}/lumina-commerce:${IMAGE_TAG}
+          CONTENT_IMAGE=${REGISTRY}/${OWNER_LOWER}/lumina-content:${IMAGE_TAG}
+          AI_IMAGE=${REGISTRY}/${OWNER_LOWER}/lumina-ai:${IMAGE_TAG}
+          WEB_IMAGE=${REGISTRY}/${OWNER_LOWER}/lumina-web:${IMAGE_TAG}
+          IMAGES
+            printf '%s\n' '${GHCR_TOKEN}' | docker login ${REGISTRY} -u '${GHCR_ACTOR}' --password-stdin
+            docker compose -p "${PROJECT_NAME}" --env-file .runtime/.env --env-file images.env -f compose.yaml pull commerce content ai web
+            docker compose -p "${PROJECT_NAME}" --env-file .runtime/.env --env-file images.env -f compose.yaml up -d --no-build --remove-orphans --wait --wait-timeout 240
+            bash ops/smoke.sh http://127.0.0.1
+            docker image prune -f
+          EOF
