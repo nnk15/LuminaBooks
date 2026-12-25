@@ -158,6 +158,7 @@ jobs:
             printf '%s\n' '${GHCR_TOKEN}' | docker login ${REGISTRY} -u '${GHCR_ACTOR}' --password-stdin
             docker compose -p "${PROJECT_NAME}" --env-file .runtime/.env --env-file images.env -f compose.yaml pull commerce content ai web
             docker compose -p "${PROJECT_NAME}" --env-file .runtime/.env --env-file images.env -f compose.yaml up -d --no-build --remove-orphans --wait --wait-timeout 240
+            docker compose -p "${PROJECT_NAME}" --env-file .runtime/.env --env-file images.env -f compose.yaml restart web
             bash ops/smoke.sh http://127.0.0.1
             docker image prune -f
           EOF
