@@ -75,6 +75,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build and push ai image
+        uses: docker/build-push-action@v6
+        with:
+          context: BackEnd_BS
+          file: BackEnd_BS/Dockerfile
+          build-args: SERVICE=ai-service
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ steps.meta.outputs.owner }}/lumina-ai:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Build and push web image
         uses: docker/build-push-action@v6
         with:
@@ -115,6 +126,7 @@ jobs:
           cat > release_bundle/images.env <<EOF
           COMMERCE_IMAGE=${REGISTRY}/${OWNER}/lumina-commerce:${TAG}
           CONTENT_IMAGE=${REGISTRY}/${OWNER}/lumina-content:${TAG}
+          AI_IMAGE=${REGISTRY}/${OWNER}/lumina-ai:${TAG}
           WEB_IMAGE=${REGISTRY}/${OWNER}/lumina-web:${TAG}
           EOF
 

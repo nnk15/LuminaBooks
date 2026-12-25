@@ -5,6 +5,7 @@ COPY pom.xml ./
 COPY common/ common/
 COPY commerce-service/ commerce-service/
 COPY content-service/ content-service/
+COPY ai-service/ ai-service/
 RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -B -U -pl "${SERVICE}" -am package -Dmaven.test.skip=true \
     && cp -a "${SERVICE}/target/quarkus-app" /app
 

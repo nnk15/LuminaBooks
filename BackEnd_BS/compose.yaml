@@ -66,8 +66,6 @@ services:
       VNPAY_PAY_URL: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:8080/api/payments/vnpay/return}
       VNPAY_FRONTEND_RETURN_URL: ${VNPAY_FRONTEND_RETURN_URL:-http://localhost:8080/vnpay-return}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
       TRUST_PROXY: "true"
     secrets: [jwt-public, jwt-private]
     volumes:
@@ -90,12 +88,28 @@ services:
     volumes:
       - content-uploads:/data/uploads
 
+  ai:
+    <<: *app
+    image: ${AI_IMAGE:-lumina/ai:local}
+    depends_on:
+      commerce:
+        condition: service_healthy
+    environment:
+      COMMERCE_URL: http://commerce:8080
+      COMMERCE_TIMEOUT_SECONDS: ${COMMERCE_TIMEOUT_SECONDS:-5}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      TRUST_PROXY: "true"
+      TZ: Asia/Bangkok
+
   web:
     image: ${WEB_IMAGE:-lumina/web:local}
     depends_on:
       commerce:
         condition: service_healthy
       content:
+        condition: service_healthy
+      ai:
         condition: service_healthy
     restart: unless-stopped
     logging: *logging

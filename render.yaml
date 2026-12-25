@@ -34,10 +34,6 @@ services:
         value: "lumina-admin"
       - key: ADMIN_PASSWORD
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: "gemini-4-hydrogen"
       - key: VNPAY_TMN_CODE
         value: "disabled"
       - key: VNPAY_HASH_SECRET
@@ -85,6 +81,35 @@ services:
         sync: false
 
   - type: web
+    name: luminabooks-nnk15-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./BackEnd_BS/Dockerfile.ai
+    dockerContext: ./BackEnd_BS
+    healthCheckPath: /q/health/ready
+    envVars:
+      - key: MANAGEMENT_ENABLED
+        value: "false"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: COMMERCE_TIMEOUT_SECONDS
+        value: "25"
+      - key: JAVA_OPTS
+        value: "-Xms48m -Xmx224m -XX:+UseSerialGC"
+      - key: TZ
+        value: "Asia/Bangkok"
+      - key: COMMERCE_URL
+        fromService:
+          type: web
+          name: luminabooks-nnk15-commerce
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: "gemini-4-hydrogen"
+
+  - type: web
     name: luminabooks-nnk15-web
     runtime: static
     rootDir: FontEnd_BS
@@ -118,6 +143,12 @@ services:
       - type: rewrite
         source: /api/contacts/*
         destination: https://luminabooks-nnk15-content.onrender.com/api/contacts/*
+      - type: rewrite
+        source: /api/ai
+        destination: https://luminabooks-nnk15-ai.onrender.com/api/ai
+      - type: rewrite
+        source: /api/ai/*
+        destination: https://luminabooks-nnk15-ai.onrender.com/api/ai/*
       - type: rewrite
         source: /api/*
         destination: https://luminabooks-nnk15-commerce.onrender.com/api/*

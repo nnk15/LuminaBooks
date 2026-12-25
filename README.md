@@ -1,6 +1,6 @@
 # LuminaBooks — Hệ thống Thương mại Điện tử Nhà sách Trực tuyến & Trợ lý AI
 
-**LuminaBooks** là nền tảng bán sách trực tuyến theo kiến trúc Microservices gồm 2 dịch vụ **Quarkus 3.39 (Java 21)**, giao diện **React 19 + TypeScript + Tailwind CSS v4**, cổng **Nginx** tích hợp rate-limit & security headers, bộ giám sát **Prometheus / Grafana / Alertmanager / Blackbox Exporter** và trợ lý tư vấn sách **Lumina AI** dùng **Google Gemini API** (`gemini-4-hydrogen` kèm cơ chế tự thử lại & chuyển dự phòng `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`).
+**LuminaBooks** là nền tảng bán sách trực tuyến theo kiến trúc Microservices gồm 3 dịch vụ **Quarkus 3.39 (Java 21)** (`commerce-service`, `content-service`, `ai-service`), giao diện **React 19 + TypeScript + Tailwind CSS v4**, cổng **Nginx** tích hợp rate-limit & security headers, bộ giám sát **Prometheus / Grafana / Alertmanager / Blackbox Exporter** và trợ lý tư vấn sách **Lumina AI** dùng **Google Gemini API** (`gemini-4-hydrogen` kèm cơ chế tự thử lại & chuyển dự phòng `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`).
 
 > **Tài liệu bản Word đầy đủ (định dạng sẵn để in ấn/nộp báo cáo):** [docs/Huong-Dan-Cai-Dat-Va-Trien-Khai-LuminaBooks.docx](docs/Huong-Dan-Cai-Dat-Va-Trien-Khai-LuminaBooks.docx)
 
@@ -25,14 +25,17 @@
 flowchart LR
     User["Trình duyệt / Khách hàng & Admin"] -->|"HTTPS 443 (Prod) / HTTP 8080 (Local)"| Edge["Reverse Proxy (TLS / Certbot)"]
     Edge --> Web["web (Nginx + React 19 SPA)"]
-    Web -->|"/api/* (trừ banners, contacts)"| Commerce["commerce-service (Quarkus Java 21)"]
+    Web -->|"/api/* (trừ banners, contacts, ai)"| Commerce["commerce-service (Quarkus Java 21)"]
     Web -->|"/api/banners, /api/contacts"| Content["content-service (Quarkus Java 21)"]
+    Web -->|"/api/ai/*"| AI["ai-service (Quarkus Java 21)"]
     Commerce --> CommerceDB[("commerce-db (MySQL 8.4)")]
     Content --> ContentDB[("content-db (MySQL 8.4)")]
-    Commerce -->|"Interactions API v1"| Gemini["Google Gemini AI"]
+    AI -->|"/internal/ai/context"| Commerce
+    AI -->|"Interactions API v1"| Gemini["Google Gemini AI"]
     Commerce -->|"HMAC-SHA512"| VNPay["Cổng thanh toán VNPay"]
     Prom["Prometheus + Blackbox"] -->|"Metrics / Health"| Commerce
     Prom --> Content
+    Prom --> AI
     Prom --> Web
     Prom --> Alert["Alertmanager"]
     Prom --> Grafana["Grafana Dashboard (:3001)"]
@@ -41,8 +44,9 @@ flowchart LR
 | Thành phần | Thư mục / Container | Vai trò chính |
 | --- | --- | --- |
 | **Common Library** | `BackEnd_BS/common` | `JpaStore`, `Paging` (trần 200 bản ghi/trang), `FileUploadService` (kiểm tra magic bytes), `GlobalExceptionHandler` |
-| **Commerce Service** | `BackEnd_BS/commerce-service` (`commerce`) | Xác thực JWT RS256, sách, tác giả, thể loại, NXB, giỏ hàng, đơn hàng (Mua ngay & chọn món nguyên tử), voucher, VNPay, đánh giá, thống kê, **Lumina AI** |
+| **Commerce Service** | `BackEnd_BS/commerce-service` (`commerce`) | Xác thực JWT RS256, sách, tác giả, thể loại, NXB, giỏ hàng, đơn hàng (Mua ngay & chọn món nguyên tử), voucher, VNPay, đánh giá, thống kê, API nội bộ `/internal/ai/context` |
 | **Content Service** | `BackEnd_BS/content-service` (`content`) | Quản lý banner trang chủ và liên hệ khách hàng |
+| **AI Service** | `BackEnd_BS/ai-service` (`ai`) | Microservice độc lập (stateless) xử lý trợ lý **Lumina AI** (phân tích ý định tiếng Việt, xếp hạng sách, gọi Google Gemini API với retry/fallback & dự phòng cục bộ) |
 | **Frontend SPA & Gateway** | `FontEnd_BS` + `BackEnd_BS/ops/nginx` (`web`) | Giao diện khách hàng, cổng quản trị Admin, widget **Lumina AI**, rate-limiting & security headers |
 | **Databases** | `commerce-db`, `content-db` | Hai instance MySQL 8.4 tách biệt theo domain, quản lý schema tự động bằng **Flyway** (`V1–V3`) |
 | **Observability** | `prometheus`, `grafana`, `alertmanager`, `blackbox` | Thu thập metrics Micrometer, kiểm tra sức khỏe endpoint, dashboard & cảnh báo tự động |
@@ -149,10 +153,10 @@ File `BackEnd_BS/.runtime/.env` đã nằm trong `.gitignore` (không bao giờ 
    GEMINI_API_KEY=your_api_key_here
    GEMINI_MODEL=gemini-4-hydrogen
    ```
-3. Khởi tạo lại container `commerce`:
+3. Khởi tạo lại container `ai`:
    ```bash
    cd BackEnd_BS
-   docker compose --env-file .runtime/.env -f compose.yaml up -d --force-recreate commerce
+   docker compose --env-file .runtime/.env -f compose.yaml up -d --force-recreate ai
    ```
 4. Kiểm tra trạng thái: `curl http://127.0.0.1:8080/api/ai/status` → trả về `{"enabled":true,"model":"gemini-4-hydrogen"}`.
 

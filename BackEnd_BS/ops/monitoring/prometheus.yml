@@ -11,7 +11,7 @@ scrape_configs:
   - job_name: quarkus
     metrics_path: /q/metrics
     static_configs:
-      - targets: [commerce:9000, content:9000]
+      - targets: [commerce:9000, content:9000, ai:9000]
   - job_name: uptime
     metrics_path: /probe
     params:
@@ -21,8 +21,10 @@ scrape_configs:
           - http://web:8080/
           - http://web:8080/api/books?size=1
           - http://web:8080/api/banners?size=1
+          - http://web:8080/api/ai/status
           - http://commerce:9000/q/health/ready
           - http://content:9000/q/health/ready
+          - http://ai:9000/q/health/ready
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

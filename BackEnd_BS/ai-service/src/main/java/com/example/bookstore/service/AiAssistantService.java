@@ -6,27 +6,19 @@ import com.example.bookstore.dto.AiChatRequest;
 import com.example.bookstore.dto.AiChatResponse;
 import com.example.bookstore.dto.AiStatusResponse;
 import com.example.bookstore.dto.AiVoucherRecommendation;
-import com.example.bookstore.entity.Author;
-import com.example.bookstore.entity.Book;
-import com.example.bookstore.entity.Category;
-import com.example.bookstore.entity.Review;
-import com.example.bookstore.entity.Voucher;
+import com.example.bookstore.dto.CatalogBook;
+import com.example.bookstore.dto.CatalogContext;
+import com.example.bookstore.dto.CatalogReview;
+import com.example.bookstore.dto.CatalogVoucher;
 import com.example.bookstore.exception.BadRequestException;
-import com.example.bookstore.repository.BookRepository;
-import com.example.bookstore.repository.CategoryRepository;
-import com.example.bookstore.repository.ReviewRepository;
-import com.example.bookstore.repository.VoucherRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
-import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
-import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -70,17 +62,11 @@ public class AiAssistantService {
             "Hiện có mã giảm giá nào không?"
     );
 
-    private final BookRepository bookRepository;
-    private final CategoryRepository categoryRepository;
-    private final ReviewRepository reviewRepository;
-    private final VoucherRepository voucherRepository;
+    private final CommerceCatalogClient commerceCatalogClient;
     private final GeminiApiClient geminiApiClient;
     private final AiProperties aiProperties;
     private final ObjectMapper objectMapper;
     private final Map<String, Deque<Long>> rateLimitWindows = new ConcurrentHashMap<>();
-
-    record RatingSummary(double averageRating, long reviewCount) {
-    }
 
     record QueryIntent(
             BigDecimal minPrice,
@@ -95,17 +81,11 @@ public class AiAssistantService {
     ) {
     }
 
-    public AiAssistantService(BookRepository bookRepository,
-                              CategoryRepository categoryRepository,
-                              ReviewRepository reviewRepository,
-                              VoucherRepository voucherRepository,
+    public AiAssistantService(CommerceCatalogClient commerceCatalogClient,
                               GeminiApiClient geminiApiClient,
                               AiProperties aiProperties,
                               ObjectMapper objectMapper) {
-        this.bookRepository = bookRepository;
-        this.categoryRepository = categoryRepository;
-        this.reviewRepository = reviewRepository;
-        this.voucherRepository = voucherRepository;
+        this.commerceCatalogClient = commerceCatalogClient;
         this.geminiApiClient = geminiApiClient;
         this.aiProperties = aiProperties;
         this.objectMapper = objectMapper;
@@ -118,7 +98,6 @@ public class AiAssistantService {
                 .build();
     }
 
-    @Transactional
     public AiChatResponse chat(AiChatRequest request, String clientKey) {
         enforceRateLimit(clientKey == null || clientKey.isBlank() ? "anonymous" : clientKey);
 
@@ -126,25 +105,37 @@ public class AiAssistantService {
         QueryIntent intent = analyzeIntent(userMessage);
         int maxCatalog = Math.max(8, aiProperties.maxCatalogBooks());
 
-        Book currentBook = resolveCurrentBook(request.getCurrentBookId());
-        List<Review> currentBookReviews = loadCurrentBookReviews(currentBook);
-        List<Book> rankedBooks = loadAndRankBooks(userMessage, intent, currentBook, maxCatalog);
+        List<String> searchTokens = extractRawSearchTokens(userMessage);
+        CatalogContext context = commerceCatalogClient.fetchContext(
+                searchTokens,
+                request.getCurrentBookId(),
+                Math.max(maxCatalog * 2, 50)
+        );
+        if (context == null) {
+            context = CatalogContext.empty();
+        }
 
-        Map<Long, Book> catalogById = new LinkedHashMap<>();
+        CatalogBook currentBook = context.getCurrentBook();
+        List<CatalogReview> currentBookReviews = context.getCurrentBookReviews() == null
+                ? List.of() : context.getCurrentBookReviews();
+        List<CatalogBook> rankedBooks = rankBooks(
+                context.getBooks() == null ? List.of() : context.getBooks(),
+                intent, currentBook, maxCatalog);
+
+        Map<Long, CatalogBook> catalogById = new LinkedHashMap<>();
         if (currentBook != null && currentBook.getBookId() != null) {
             catalogById.put(currentBook.getBookId(), currentBook);
         }
-        for (Book book : rankedBooks) {
+        for (CatalogBook book : rankedBooks) {
             if (book.getBookId() != null) {
                 catalogById.putIfAbsent(book.getBookId(), book);
             }
         }
 
-        Map<Long, RatingSummary> ratingMap = loadRatingStats(catalogById.keySet());
-        List<String> categoryNames = loadActiveCategoryNames();
-        List<Voucher> activeVouchers = loadCurrentlyValidVouchers();
-        Map<String, Voucher> vouchersByCode = new LinkedHashMap<>();
-        for (Voucher v : activeVouchers) {
+        List<String> categoryNames = context.getCategories() == null ? List.of() : context.getCategories();
+        List<CatalogVoucher> activeVouchers = context.getVouchers() == null ? List.of() : context.getVouchers();
+        Map<String, CatalogVoucher> vouchersByCode = new LinkedHashMap<>();
+        for (CatalogVoucher v : activeVouchers) {
             if (v.getCode() != null) {
                 vouchersByCode.put(v.getCode().trim().toUpperCase(Locale.ROOT), v);
             }
@@ -154,23 +145,23 @@ public class AiAssistantService {
             LOG.debug("GEMINI_API_KEY not configured; responding with smart local assistant");
             return buildLocalFallbackResponse(
                     userMessage, intent, currentBook, currentBookReviews,
-                    rankedBooks, ratingMap, activeVouchers, true);
+                    rankedBooks, activeVouchers, true);
         }
 
         String systemInstruction = buildSystemInstruction(
-                categoryNames, rankedBooks, ratingMap, currentBook, currentBookReviews, activeVouchers);
+                categoryNames, rankedBooks, currentBook, currentBookReviews, activeVouchers);
         try {
             GeminiApiClient.GeminiInteractionResult result = geminiApiClient.createInteraction(
                     systemInstruction,
                     userMessage,
                     request.getInteractionId()
             );
-            return buildAiResponse(result, intent, currentBook, catalogById, rankedBooks, ratingMap, vouchersByCode);
+            return buildAiResponse(result, intent, currentBook, catalogById, rankedBooks, vouchersByCode);
         } catch (Exception ex) {
             LOG.error("Gemini AI chat failed; falling back to smart local assistant", ex);
             return buildLocalFallbackResponse(
                     userMessage, intent, currentBook, currentBookReviews,
-                    rankedBooks, ratingMap, activeVouchers, false);
+                    rankedBooks, activeVouchers, false);
         }
     }
 
@@ -234,7 +225,6 @@ public class AiAssistantService {
             }
             String digitsOnly = cleaned.replace(".", "").replace(",", "");
             BigDecimal value = new BigDecimal(digitsOnly);
-            // If someone writes "dưới 150" without unit in a bookstore context, treat values <= 1000 as thousands of VND.
             if (value.compareTo(BigDecimal.valueOf(1000)) <= 0 && normalizedUnit.isEmpty()) {
                 return value.multiply(BigDecimal.valueOf(1000));
             }
@@ -253,92 +243,22 @@ public class AiAssistantService {
         return false;
     }
 
-    private Book resolveCurrentBook(Long currentBookId) {
-        if (currentBookId == null || currentBookId <= 0) {
-            return null;
-        }
-        return bookRepository.findByBookId(currentBookId)
-                .filter(book -> "ACTIVE".equalsIgnoreCase(book.getStatus()))
-                .orElse(null);
-    }
-
-    private List<Review> loadCurrentBookReviews(Book currentBook) {
-        if (currentBook == null || currentBook.getBookId() == null) {
+    private List<CatalogBook> rankBooks(List<CatalogBook> pool,
+                                        QueryIntent intent,
+                                        CatalogBook currentBook,
+                                        int maxCatalog) {
+        if (pool == null || pool.isEmpty()) {
             return List.of();
         }
-        var page = reviewRepository.findApprovedReviewsByBookId(currentBook.getBookId(), PageRequest.of(0, 5));
-        return page == null || page.getContent() == null ? List.of() : page.getContent();
-    }
 
-    private Map<Long, RatingSummary> loadRatingStats(Set<Long> bookIds) {
-        if (bookIds == null || bookIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, RatingSummary> stats = new HashMap<>();
-        List<Object[]> rows = reviewRepository.findRatingStatsByBookIds(bookIds);
-        if (rows != null) {
-            for (Object[] row : rows) {
-                if (row == null || row.length < 3 || row[0] == null) {
-                    continue;
-                }
-                Long bookId = ((Number) row[0]).longValue();
-                double avg = row[1] == null ? 0.0 : ((Number) row[1]).doubleValue();
-                long count = row[2] == null ? 0L : ((Number) row[2]).longValue();
-                stats.put(bookId, new RatingSummary(Math.round(avg * 10.0) / 10.0, count));
-            }
-        }
-        return stats;
-    }
-
-    private List<Voucher> loadCurrentlyValidVouchers() {
-        List<Voucher> vouchers = voucherRepository.findAllByStatusIgnoreCaseOrderByStartDateDesc("ACTIVE");
-        if (vouchers == null || vouchers.isEmpty()) {
-            return List.of();
-        }
-        LocalDateTime now = LocalDateTime.now();
-        return vouchers.stream()
-                .filter(v -> v.getStartDate() == null || !now.isBefore(v.getStartDate()))
-                .filter(v -> v.getEndDate() == null || !now.isAfter(v.getEndDate()))
-                .filter(v -> v.getUsageLimit() == null || (v.getUsedCount() == null ? 0 : v.getUsedCount()) < v.getUsageLimit())
-                .limit(6)
-                .toList();
-    }
-
-    private List<Book> loadAndRankBooks(String rawMessage, QueryIntent intent, Book currentBook, int maxCatalog) {
-        Map<Long, Book> pool = new LinkedHashMap<>();
-
-        for (String kw : extractRawSearchTokens(rawMessage)) {
-            List<Book> matched = bookRepository.searchActiveForAi(kw, 12);
-            if (matched != null) {
-                for (Book book : matched) {
-                    if (book.getBookId() != null) {
-                        pool.putIfAbsent(book.getBookId(), book);
-                    }
-                }
-            }
-        }
-
-        List<Book> catalog = bookRepository.findActiveCatalogBooks(Math.max(maxCatalog * 2, 50));
-        if (catalog != null) {
-            for (Book book : catalog) {
-                if (book.getBookId() != null) {
-                    pool.putIfAbsent(book.getBookId(), book);
-                }
-            }
-        }
-
-        Set<Long> currentBookCategoryIds = currentBook == null || currentBook.getCategories() == null
+        Set<Long> currentBookCategoryIds = currentBook == null || currentBook.getCategoryIds() == null
                 ? Set.of()
-                : currentBook.getCategories().stream()
-                .map(Category::getCategoryId)
-                .filter(id -> id != null)
-                .collect(Collectors.toSet());
+                : Set.copyOf(currentBook.getCategoryIds());
 
-        List<Book> candidates = new ArrayList<>(pool.values());
+        List<CatalogBook> candidates = new ArrayList<>(pool);
 
-        // Apply price budget filtering when explicitly requested and matches exist
         if (intent.minPrice() != null || intent.maxPrice() != null) {
-            List<Book> inBudget = candidates.stream()
+            List<CatalogBook> inBudget = candidates.stream()
                     .filter(book -> matchesBudget(book, intent.minPrice(), intent.maxPrice()))
                     .toList();
             if (!inBudget.isEmpty()) {
@@ -347,7 +267,7 @@ public class AiAssistantService {
         }
 
         Map<Long, Double> scores = new HashMap<>();
-        for (Book book : candidates) {
+        for (CatalogBook book : candidates) {
             scores.put(book.getBookId(), scoreBook(book, intent, currentBook, currentBookCategoryIds));
         }
 
@@ -372,15 +292,15 @@ public class AiAssistantService {
         return candidates.stream().limit(maxCatalog).toList();
     }
 
-    private double scoreBook(Book book, QueryIntent intent, Book currentBook, Set<Long> currentBookCategoryIds) {
+    private double scoreBook(CatalogBook book, QueryIntent intent, CatalogBook currentBook, Set<Long> currentBookCategoryIds) {
         double score = 0.0;
         String normTitle = normalizeVietnamese(book.getTitle());
         String normDesc = normalizeVietnamese(book.getDescription());
         String normAuthors = book.getAuthors() == null ? "" : book.getAuthors().stream()
-                .map(a -> normalizeVietnamese(a.getName()))
+                .map(AiAssistantService::normalizeVietnamese)
                 .collect(Collectors.joining(" "));
         String normCategories = book.getCategories() == null ? "" : book.getCategories().stream()
-                .map(c -> normalizeVietnamese(c.getName()))
+                .map(AiAssistantService::normalizeVietnamese)
                 .collect(Collectors.joining(" "));
 
         for (String kw : intent.normalizedKeywords()) {
@@ -419,9 +339,9 @@ public class AiAssistantService {
             boolean isSameBook = currentBook.getBookId().equals(book.getBookId());
             if (isSameBook && intent.askingCurrentBook()) {
                 score += 10.0;
-            } else if (!isSameBook && !currentBookCategoryIds.isEmpty() && book.getCategories() != null) {
-                boolean sharesCategory = book.getCategories().stream()
-                        .anyMatch(c -> currentBookCategoryIds.contains(c.getCategoryId()));
+            } else if (!isSameBook && !currentBookCategoryIds.isEmpty() && book.getCategoryIds() != null) {
+                boolean sharesCategory = book.getCategoryIds().stream()
+                        .anyMatch(currentBookCategoryIds::contains);
                 if (sharesCategory) {
                     score += 7.0;
                 }
@@ -431,7 +351,7 @@ public class AiAssistantService {
         return score;
     }
 
-    private boolean matchesBudget(Book book, BigDecimal minPrice, BigDecimal maxPrice) {
+    private boolean matchesBudget(CatalogBook book, BigDecimal minPrice, BigDecimal maxPrice) {
         BigDecimal finalPrice = calculateFinalPrice(book);
         if (minPrice != null && finalPrice.compareTo(minPrice) < 0) {
             return false;
@@ -454,17 +374,6 @@ public class AiAssistantService {
             }
             timestamps.addLast(now);
         }
-    }
-
-    private List<String> loadActiveCategoryNames() {
-        var page = categoryRepository.findAllActive(null, PageRequest.of(0, 30));
-        if (page == null || page.getContent() == null) {
-            return List.of();
-        }
-        return page.getContent().stream()
-                .map(Category::getName)
-                .filter(name -> name != null && !name.isBlank())
-                .toList();
     }
 
     private List<String> extractRawSearchTokens(String message) {
@@ -515,11 +424,10 @@ public class AiAssistantService {
     }
 
     private String buildSystemInstruction(List<String> categoryNames,
-                                          List<Book> catalogBooks,
-                                          Map<Long, RatingSummary> ratingMap,
-                                          Book currentBook,
-                                          List<Review> currentBookReviews,
-                                          List<Voucher> activeVouchers) {
+                                          List<CatalogBook> catalogBooks,
+                                          CatalogBook currentBook,
+                                          List<CatalogReview> currentBookReviews,
+                                          List<CatalogVoucher> activeVouchers) {
         StringBuilder sb = new StringBuilder();
         sb.append("Bạn là Lumina AI — người bạn yêu sách thông minh, tinh tế và gần gũi của nhà sách trực tuyến LuminaBooks.\n");
         sb.append("PHONG CÁCH TRÒ CHUYỆN:\n");
@@ -542,7 +450,7 @@ public class AiAssistantService {
 
         if (!activeVouchers.isEmpty()) {
             sb.append("VOUCHER HIỆN CÓ:\n");
-            for (Voucher v : activeVouchers) {
+            for (CatalogVoucher v : activeVouchers) {
                 sb.append(String.format("- Mã: %s | Loại: %s | Giá trị: %s | Đơn tối thiểu: %s | Giảm tối đa: %s | Mô tả: %s\n",
                         v.getCode(),
                         v.getDiscountType(),
@@ -555,12 +463,11 @@ public class AiAssistantService {
         }
 
         if (currentBook != null) {
-            RatingSummary rs = ratingMap.getOrDefault(currentBook.getBookId(), new RatingSummary(0.0, 0));
             sb.append("SÁCH KHÁCH ĐANG XEM:\n");
-            sb.append(formatBookLine(currentBook, rs, 260)).append("\n");
+            sb.append(formatBookLine(currentBook, 260)).append("\n");
             if (!currentBookReviews.isEmpty()) {
                 sb.append("Đánh giá gần đây của người mua:\n");
-                for (Review review : currentBookReviews) {
+                for (CatalogReview review : currentBookReviews) {
                     sb.append(String.format("  * %d/5 sao: %s\n",
                             review.getRating() == null ? 5 : review.getRating(),
                             truncateDescription(review.getComment(), 100)));
@@ -577,24 +484,19 @@ public class AiAssistantService {
         if (catalogBooks.isEmpty()) {
             sb.append("(Hiện chưa có sách nào trong kho.)\n");
         } else {
-            for (Book book : catalogBooks) {
-                RatingSummary rs = ratingMap.getOrDefault(book.getBookId(), new RatingSummary(0.0, 0));
-                sb.append(formatBookLine(book, rs, 120)).append("\n");
+            for (CatalogBook book : catalogBooks) {
+                sb.append(formatBookLine(book, 120)).append("\n");
             }
         }
         return sb.toString();
     }
 
-    private String formatBookLine(Book book, RatingSummary rating, int descLimit) {
+    private String formatBookLine(CatalogBook book, int descLimit) {
         BigDecimal finalPrice = calculateFinalPrice(book);
-        String authors = book.getAuthors() == null ? "" : book.getAuthors().stream()
-                .map(Author::getName)
-                .filter(n -> n != null && !n.isBlank())
-                .collect(Collectors.joining(", "));
-        String categories = book.getCategories() == null ? "" : book.getCategories().stream()
-                .map(Category::getName)
-                .filter(n -> n != null && !n.isBlank())
-                .collect(Collectors.joining(", "));
+        String authors = book.getAuthors() == null ? "" : String.join(", ", book.getAuthors());
+        String categories = book.getCategories() == null ? "" : String.join(", ", book.getCategories());
+        double avgRating = book.getAverageRating() == null ? 0.0 : book.getAverageRating();
+        long reviewCount = book.getReviewCount() == null ? 0L : book.getReviewCount();
         return String.format(
                 "- [bookId=%d] %s | Tác giả: %s | Thể loại: %s | Giá: %s VND (giảm %d%%) | Đánh giá: %.1f/5 (%d lượt) | Tồn: %d | Đã bán: %d | Mô tả: %s",
                 book.getBookId(),
@@ -603,8 +505,8 @@ public class AiAssistantService {
                 categories.isEmpty() ? "Tổng hợp" : categories,
                 finalPrice.setScale(0, RoundingMode.HALF_UP).toPlainString(),
                 book.getDiscountPercent() == null ? 0 : book.getDiscountPercent(),
-                rating.averageRating(),
-                rating.reviewCount(),
+                avgRating,
+                reviewCount,
                 book.getStockQuantity() == null ? 0 : book.getStockQuantity(),
                 book.getSold() == null ? 0 : book.getSold(),
                 truncateDescription(book.getDescription(), descLimit)
@@ -613,11 +515,10 @@ public class AiAssistantService {
 
     private AiChatResponse buildAiResponse(GeminiApiClient.GeminiInteractionResult result,
                                            QueryIntent intent,
-                                           Book currentBook,
-                                           Map<Long, Book> catalogById,
-                                           List<Book> rankedBooks,
-                                           Map<Long, RatingSummary> ratingMap,
-                                           Map<String, Voucher> vouchersByCode) {
+                                           CatalogBook currentBook,
+                                           Map<Long, CatalogBook> catalogById,
+                                           List<CatalogBook> rankedBooks,
+                                           Map<String, CatalogVoucher> vouchersByCode) {
         String rawText = result.outputText() == null ? "" : result.outputText().trim();
         String cleanedJson = stripMarkdownCodeFence(rawText);
 
@@ -637,9 +538,9 @@ public class AiAssistantService {
                     for (JsonNode idNode : idsNode) {
                         if (idNode.canConvertToLong()) {
                             long bookId = idNode.asLong();
-                            Book matched = catalogById.get(bookId);
+                            CatalogBook matched = catalogById.get(bookId);
                             if (matched != null && recommendations.size() < 4) {
-                                recommendations.add(toRecommendation(matched, ratingMap));
+                                recommendations.add(toRecommendation(matched));
                             }
                         }
                     }
@@ -648,7 +549,7 @@ public class AiAssistantService {
                 if (voucherCodesNode.isArray()) {
                     for (JsonNode codeNode : voucherCodesNode) {
                         String code = codeNode.asText("").trim().toUpperCase(Locale.ROOT);
-                        Voucher v = vouchersByCode.get(code);
+                        CatalogVoucher v = vouchersByCode.get(code);
                         if (v != null && voucherRecs.size() < 2) {
                             voucherRecs.add(toVoucherRecommendation(v));
                         }
@@ -665,9 +566,9 @@ public class AiAssistantService {
                 }
             }
         } catch (Exception ignored) {
-            for (Book book : rankedBooks) {
+            for (CatalogBook book : rankedBooks) {
                 if (book.getTitle() != null && reply.toLowerCase(Locale.ROOT).contains(book.getTitle().toLowerCase(Locale.ROOT))) {
-                    recommendations.add(toRecommendation(book, ratingMap));
+                    recommendations.add(toRecommendation(book));
                     if (recommendations.size() >= 4) {
                         break;
                     }
@@ -699,11 +600,10 @@ public class AiAssistantService {
 
     private AiChatResponse buildLocalFallbackResponse(String userMessage,
                                                       QueryIntent intent,
-                                                      Book currentBook,
-                                                      List<Review> currentBookReviews,
-                                                      List<Book> rankedBooks,
-                                                      Map<Long, RatingSummary> ratingMap,
-                                                      List<Voucher> activeVouchers,
+                                                      CatalogBook currentBook,
+                                                      List<CatalogReview> currentBookReviews,
+                                                      List<CatalogBook> rankedBooks,
+                                                      List<CatalogVoucher> activeVouchers,
                                                       boolean missingKey) {
         List<AiVoucherRecommendation> voucherRecs = List.of();
         List<AiBookRecommendation> bookRecs = new ArrayList<>();
@@ -730,10 +630,10 @@ public class AiAssistantService {
                         return containsAny(text, "chua lanh", "cam xuc", "gian", "tuoi tho", "cam ngot", "nha gia kim", "yeu", "tinh thuc");
                     })
                     .limit(3)
-                    .map(b -> toRecommendation(b, ratingMap))
+                    .map(this::toRecommendation)
                     .toList();
             if (bookRecs.isEmpty()) {
-                bookRecs = rankedBooks.stream().limit(3).map(b -> toRecommendation(b, ratingMap)).toList();
+                bookRecs = rankedBooks.stream().limit(3).map(this::toRecommendation).toList();
             }
             reply = "Nghe có vẻ hôm nay bạn hơi nhiều suy nghĩ rồi. Đôi khi một cuốn sách nhẹ nhàng có thể giúp tâm trí dịu lại rất nhiều — mình chọn riêng cho bạn vài cuốn ấm áp, dễ đọc sau đây:";
         } else if (intent.askingPolicy()) {
@@ -749,15 +649,16 @@ public class AiAssistantService {
             if (voucherRecs.isEmpty()) {
                 reply = "Hiện tại LuminaBooks chưa có mã giảm giá nào đang hoạt động. Bạn có thể xem thêm các đầu sách đang giảm giá trực tiếp trong kho nhé!";
                 bookRecs = rankedBooks.stream()
-                        .sorted(Comparator.comparingInt((Book b) -> b.getDiscountPercent() == null ? 0 : b.getDiscountPercent()).reversed())
+                        .sorted(Comparator.comparingInt((CatalogBook b) -> b.getDiscountPercent() == null ? 0 : b.getDiscountPercent()).reversed())
                         .limit(3)
-                        .map(b -> toRecommendation(b, ratingMap))
+                        .map(this::toRecommendation)
                         .toList();
             } else {
                 reply = "Hiện tại LuminaBooks đang có **" + voucherRecs.size() + " mã giảm giá** còn hiệu lực. Bạn có thể bấm sao chép mã ngay bên dưới để áp dụng ở Giỏ hàng:";
             }
         } else if (currentBook != null && intent.askingCurrentBook()) {
-            RatingSummary rs = ratingMap.getOrDefault(currentBook.getBookId(), new RatingSummary(0.0, 0));
+            double avgRating = currentBook.getAverageRating() == null ? 0.0 : currentBook.getAverageRating();
+            long reviewCount = currentBook.getReviewCount() == null ? 0L : currentBook.getReviewCount();
             StringBuilder sb = new StringBuilder();
             sb.append("Về cuốn **").append(currentBook.getTitle()).append("**:\n");
             sb.append("- **Giá bán:** ").append(formatVnd(calculateFinalPrice(currentBook)));
@@ -765,8 +666,8 @@ public class AiAssistantService {
                 sb.append(" (đang giảm **").append(currentBook.getDiscountPercent()).append("%**)");
             }
             sb.append("\n- **Đánh giá:** ");
-            if (rs.reviewCount() > 0) {
-                sb.append(String.format("%.1f/5 sao (%d lượt đánh giá)", rs.averageRating(), rs.reviewCount()));
+            if (reviewCount > 0) {
+                sb.append(String.format("%.1f/5 sao (%d lượt đánh giá)", avgRating, reviewCount));
             } else {
                 sb.append("Chưa có đánh giá");
             }
@@ -779,13 +680,13 @@ public class AiAssistantService {
             bookRecs = rankedBooks.stream()
                     .filter(b -> !currentBook.getBookId().equals(b.getBookId()))
                     .limit(3)
-                    .map(b -> toRecommendation(b, ratingMap))
+                    .map(this::toRecommendation)
                     .toList();
             if (!bookRecs.isEmpty()) {
                 reply += "\n\nMột số đầu sách tương tự bạn có thể thích:";
             }
         } else {
-            bookRecs = rankedBooks.stream().limit(4).map(b -> toRecommendation(b, ratingMap)).toList();
+            bookRecs = rankedBooks.stream().limit(4).map(this::toRecommendation).toList();
             if (bookRecs.isEmpty()) {
                 reply = missingKey
                         ? "Hiện chưa có sách phù hợp trong kho dữ liệu cục bộ (và chưa cấu hình `GEMINI_API_KEY` để bật hội thoại Gemini AI mở rộng)."
@@ -822,7 +723,7 @@ public class AiAssistantService {
                 .build();
     }
 
-    private List<String> buildContextualSuggestions(Book currentBook, boolean hasVouchers) {
+    private List<String> buildContextualSuggestions(CatalogBook currentBook, boolean hasVouchers) {
         if (currentBook != null) {
             return List.of(
                     "Đánh giá & tóm tắt cuốn sách này",
@@ -833,34 +734,24 @@ public class AiAssistantService {
         return DEFAULT_SUGGESTIONS;
     }
 
-    private AiBookRecommendation toRecommendation(Book book, Map<Long, RatingSummary> ratingMap) {
-        List<String> authors = book.getAuthors() == null ? List.of() : book.getAuthors().stream()
-                .map(Author::getName)
-                .filter(n -> n != null && !n.isBlank())
-                .toList();
-        List<String> categories = book.getCategories() == null ? List.of() : book.getCategories().stream()
-                .map(Category::getName)
-                .filter(n -> n != null && !n.isBlank())
-                .toList();
-        RatingSummary rating = ratingMap.getOrDefault(book.getBookId(), new RatingSummary(0.0, 0L));
-
+    private AiBookRecommendation toRecommendation(CatalogBook book) {
         return AiBookRecommendation.builder()
                 .bookId(book.getBookId())
                 .title(book.getTitle())
-                .authors(authors)
-                .categories(categories)
+                .authors(book.getAuthors() == null ? List.of() : book.getAuthors())
+                .categories(book.getCategories() == null ? List.of() : book.getCategories())
                 .price(book.getPrice())
                 .discountPercent(book.getDiscountPercent() == null ? 0 : book.getDiscountPercent())
                 .finalPrice(calculateFinalPrice(book))
                 .coverImage(book.getCoverImage())
                 .stockQuantity(book.getStockQuantity())
                 .sold(book.getSold() == null ? 0 : book.getSold())
-                .averageRating(rating.averageRating())
-                .reviewCount(rating.reviewCount())
+                .averageRating(book.getAverageRating() == null ? 0.0 : book.getAverageRating())
+                .reviewCount(book.getReviewCount() == null ? 0L : book.getReviewCount())
                 .build();
     }
 
-    private AiVoucherRecommendation toVoucherRecommendation(Voucher voucher) {
+    private AiVoucherRecommendation toVoucherRecommendation(CatalogVoucher voucher) {
         return AiVoucherRecommendation.builder()
                 .code(voucher.getCode())
                 .description(voucher.getDescription())
@@ -871,7 +762,7 @@ public class AiAssistantService {
                 .build();
     }
 
-    private BigDecimal calculateFinalPrice(Book book) {
+    private BigDecimal calculateFinalPrice(CatalogBook book) {
         if (book.getPrice() == null) {
             return BigDecimal.ZERO;
         }

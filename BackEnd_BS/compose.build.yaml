@@ -9,6 +9,11 @@ services:
       context: .
       args:
         SERVICE: content-service
+  ai:
+    build:
+      context: .
+      args:
+        SERVICE: ai-service
   web:
     build:
       context: ../FontEnd_BS

@@ -3,34 +3,25 @@ package com.example.bookstore.service;
 import com.example.bookstore.config.AiProperties;
 import com.example.bookstore.dto.AiChatRequest;
 import com.example.bookstore.dto.AiChatResponse;
-import com.example.bookstore.entity.Author;
-import com.example.bookstore.entity.Book;
-import com.example.bookstore.entity.Category;
-import com.example.bookstore.entity.Voucher;
-import com.example.bookstore.repository.BookRepository;
-import com.example.bookstore.repository.CategoryRepository;
-import com.example.bookstore.repository.ReviewRepository;
-import com.example.bookstore.repository.VoucherRepository;
+import com.example.bookstore.dto.CatalogBook;
+import com.example.bookstore.dto.CatalogContext;
+import com.example.bookstore.dto.CatalogVoucher;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
@@ -43,16 +34,7 @@ class AiAssistantServiceTest {
     }
 
     @Mock
-    private BookRepository bookRepository;
-
-    @Mock
-    private CategoryRepository categoryRepository;
-
-    @Mock
-    private ReviewRepository reviewRepository;
-
-    @Mock
-    private VoucherRepository voucherRepository;
+    private CommerceCatalogClient commerceCatalogClient;
 
     @Mock
     private GeminiApiClient geminiApiClient;
@@ -65,8 +47,7 @@ class AiAssistantServiceTest {
                 Optional.of("test-key"), "gemini-4-hydrogen",
                 "https://generativelanguage.googleapis.com/v1/interactions", 20, 30);
         aiAssistantService = new AiAssistantService(
-                bookRepository, categoryRepository, reviewRepository, voucherRepository,
-                geminiApiClient, props, new ObjectMapper());
+                commerceCatalogClient, geminiApiClient, props, new ObjectMapper());
     }
 
     @Test
@@ -81,36 +62,35 @@ class AiAssistantServiceTest {
 
     @Test
     void chatReturnsGroundedRecommendationsVouchersAndRatingsIgnoringHallucinatedIds() {
-        Book realBook = Book.builder()
+        CatalogBook realBook = CatalogBook.builder()
                 .bookId(10L)
                 .title("Nhà Giả Kim")
                 .price(new BigDecimal("100000"))
                 .discountPercent(20)
                 .stockQuantity(15)
                 .sold(120)
-                .status("ACTIVE")
                 .coverImage("books/nha-gia-kim.jpg")
-                .authors(Set.of(Author.builder().authorId(1L).name("Paulo Coelho").build()))
-                .categories(Set.of(Category.builder().categoryId(1L).name("Văn học").build()))
+                .authors(List.of("Paulo Coelho"))
+                .categories(List.of("Văn học"))
+                .categoryIds(List.of(1L))
+                .averageRating(4.9)
+                .reviewCount(12L)
                 .build();
-        Voucher voucher = Voucher.builder()
-                .voucherId(1L)
+        CatalogVoucher voucher = CatalogVoucher.builder()
                 .code("LUMINA10")
                 .description("Giảm 10% đơn từ 100k")
                 .discountType("PERCENT")
                 .discountValue(new BigDecimal("10"))
                 .minOrderValue(new BigDecimal("100000"))
-                .status("ACTIVE")
                 .build();
 
-        when(bookRepository.searchActiveForAi(anyString(), anyInt())).thenReturn(List.of(realBook));
-        when(bookRepository.findActiveCatalogBooks(anyInt())).thenReturn(List.of(realBook));
-        when(reviewRepository.findRatingStatsByBookIds(anyCollection()))
-                .thenReturn(List.<Object[]>of(new Object[]{10L, 4.85, 12L}));
-        when(categoryRepository.findAllActive(isNull(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(Category.builder().categoryId(1L).name("Văn học").build())));
-        when(voucherRepository.findAllByStatusIgnoreCaseOrderByStartDateDesc("ACTIVE"))
-                .thenReturn(List.of(voucher));
+        when(commerceCatalogClient.fetchContext(anyList(), isNull(), anyInt()))
+                .thenReturn(CatalogContext.builder()
+                        .books(List.of(realBook))
+                        .categories(List.of("Văn học"))
+                        .vouchers(List.of(voucher))
+                        .currentBookReviews(List.of())
+                        .build());
         when(geminiApiClient.isConfigured()).thenReturn(true);
         when(geminiApiClient.createInteraction(anyString(), anyString(), isNull()))
                 .thenReturn(new GeminiApiClient.GeminiInteractionResult(
@@ -145,32 +125,30 @@ class AiAssistantServiceTest {
 
     @Test
     void chatFallbackFiltersByBudgetAndHandlesVoucherAndContextBookQueries() {
-        Book cheapBook = Book.builder()
+        CatalogBook cheapBook = CatalogBook.builder()
                 .bookId(5L)
                 .title("Đắc Nhân Tâm")
                 .price(new BigDecimal("90000"))
                 .discountPercent(0)
                 .stockQuantity(20)
                 .sold(50)
-                .status("ACTIVE")
                 .build();
-        Book expensiveBook = Book.builder()
+        CatalogBook expensiveBook = CatalogBook.builder()
                 .bookId(6L)
                 .title("Bách Khoa Toàn Thư")
                 .price(new BigDecimal("450000"))
                 .discountPercent(0)
                 .stockQuantity(10)
                 .sold(10)
-                .status("ACTIVE")
                 .build();
 
-        when(bookRepository.searchActiveForAi(anyString(), anyInt())).thenReturn(List.of());
-        when(bookRepository.findActiveCatalogBooks(anyInt())).thenReturn(List.of(cheapBook, expensiveBook));
-        when(reviewRepository.findRatingStatsByBookIds(anyCollection())).thenReturn(List.of());
-        when(categoryRepository.findAllActive(isNull(), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of()));
-        when(voucherRepository.findAllByStatusIgnoreCaseOrderByStartDateDesc("ACTIVE"))
-                .thenReturn(List.of());
+        when(commerceCatalogClient.fetchContext(anyList(), isNull(), anyInt()))
+                .thenReturn(CatalogContext.builder()
+                        .books(List.of(cheapBook, expensiveBook))
+                        .categories(List.of())
+                        .vouchers(List.of())
+                        .currentBookReviews(List.of())
+                        .build());
         when(geminiApiClient.isConfigured()).thenReturn(false);
 
         AiChatRequest request = new AiChatRequest();
@@ -181,5 +159,34 @@ class AiAssistantServiceTest {
         assertFalse(response.isAiPowered());
         assertEquals(1, response.getRecommendedBooks().size());
         assertEquals("Đắc Nhân Tâm", response.getRecommendedBooks().get(0).getTitle());
+    }
+
+    @Test
+    void casualChatFallbackDoesNotAttachUnsolicitedBooks() {
+        CatalogBook anyBook = CatalogBook.builder()
+                .bookId(7L)
+                .title("Nhà Giả Kim")
+                .price(new BigDecimal("100000"))
+                .discountPercent(0)
+                .stockQuantity(10)
+                .sold(50)
+                .build();
+
+        when(commerceCatalogClient.fetchContext(anyList(), isNull(), anyInt()))
+                .thenReturn(CatalogContext.builder()
+                        .books(List.of(anyBook))
+                        .categories(List.of())
+                        .vouchers(List.of())
+                        .currentBookReviews(List.of())
+                        .build());
+        when(geminiApiClient.isConfigured()).thenReturn(false);
+
+        AiChatRequest request = new AiChatRequest();
+        request.setMessage("Chán quá nói chuyện với tao đi");
+
+        AiChatResponse response = aiAssistantService.chat(request, "127.0.0.3");
+
+        assertFalse(response.isAiPowered());
+        assertTrue(response.getRecommendedBooks().isEmpty());
     }
 }

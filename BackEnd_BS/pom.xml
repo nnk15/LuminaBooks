@@ -10,6 +10,7 @@
         <module>common</module>
         <module>commerce-service</module>
         <module>content-service</module>
+        <module>ai-service</module>
     </modules>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
