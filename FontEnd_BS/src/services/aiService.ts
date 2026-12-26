@@ -52,6 +52,6 @@ export function getAiStatus() {
 
 export function sendAiChatMessage(payload: AiChatRequestPayload) {
   return apiClient.post<AiChatResponsePayload>("/ai/chat", payload, {
-    timeout: 25000,
+    timeout: 55000,
   });
 }

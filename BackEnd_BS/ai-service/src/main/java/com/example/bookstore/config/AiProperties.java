@@ -10,15 +10,15 @@ public interface AiProperties {
 
     Optional<String> apiKey();
 
-    @WithDefault("gemini-4-hydrogen")
+    @WithDefault("gemini-3.5-flash-lite")
     String model();
 
     @WithDefault("https://generativelanguage.googleapis.com/v1/interactions")
     String apiUrl();
 
-    @WithDefault("20")
+    @WithDefault("25")
     int timeoutSeconds();
 
-    @WithDefault("30")
+    @WithDefault("20")
     int maxCatalogBooks();
 }

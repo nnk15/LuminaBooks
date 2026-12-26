@@ -107,7 +107,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: "gemini-4-hydrogen"
+        value: "gemini-3.5-flash-lite"
 
   - type: web
     name: luminabooks-nnk15-web

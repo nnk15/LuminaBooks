@@ -98,7 +98,7 @@ services:
       COMMERCE_URL: http://commerce:8080
       COMMERCE_TIMEOUT_SECONDS: ${COMMERCE_TIMEOUT_SECONDS:-5}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       TRUST_PROXY: "true"
       TZ: Asia/Bangkok
 
